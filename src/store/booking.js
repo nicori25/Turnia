@@ -1,6 +1,7 @@
-import { reactive } from 'vue'
+import { authState } from './auth.js'
+import { reactive, watch } from 'vue'
 import { clearAvailability, isSlotAvailable, refreshAvailability } from './turnos.js'
-import { listBusinesses, listServices, requestBooking } from '../services/turnia.js'
+import { listBusinesses, listServices, requestBooking, requestCustomerBooking } from '../services/turnia.js'
 export { timeSlots } from './turnos.js'
 
 export const services = reactive([])
@@ -10,7 +11,9 @@ export const VIP_SURCHARGE = 1500
 export const booking = reactive({ barberId: null, serviceId: null, date: '', time: null,
   turnoId: null, requestId: null, receipt: null, vip: false, name: '', phone: '' })
 let catalogRequest = 0
+let bookingVersion = 0
 export function resetBooking() {
+  bookingVersion++
   Object.assign(booking, { barberId: null, serviceId: null, date: '', time: null,
     turnoId: null, requestId: null, receipt: null, vip: false, name: '', phone: '' })
   services.splice(0)
@@ -56,9 +59,12 @@ export async function submitBooking(now = new Date()) {
   if (!booking.requestId || requestFingerprint !== fingerprint) booking.requestId = crypto.randomUUID()
   requestFingerprint = fingerprint
   submitting = true
+  const version = bookingVersion, owner = authState.user?.id ?? null
   try {
-    const result = await requestBooking({ p_profesional_id: booking.barberId, p_servicio_id: service.id, p_fecha: booking.date, p_hora: booking.time,
+    const send = authState.user && authState.mode === 'client' ? requestCustomerBooking : requestBooking
+    const result = await send({ p_profesional_id: booking.barberId, p_servicio_id: service.id, p_fecha: booking.date, p_hora: booking.time,
       p_nombre: booking.name.trim(), p_telefono: booking.phone.trim(), p_vip: booking.vip, p_solicitud_id: booking.requestId })
+    if (version !== bookingVersion || (authState.user?.id ?? null) !== owner) throw new Error('La sesión cambió. Revisá tus turnos antes de volver a solicitarlo.')
     booking.turnoId = result.id; booking.receipt = result
     return result
   } catch (e) {
@@ -66,3 +72,7 @@ export async function submitBooking(now = new Date()) {
     throw e
   } finally { submitting = false }
 }
+
+watch(() => authState.user?.id, (user, previous) => {
+  if (previous && user !== previous) resetBooking()
+})

@@ -6,6 +6,7 @@ import {btree_gist} from '@electric-sql/pglite/contrib/btree_gist'
 const migration=await readFile(new URL('../supabase/migrations/20261119_organizaciones_profesionales.sql',import.meta.url),'utf8')
 const onboarding=await readFile(new URL('../supabase/migrations/20261125_alta_barbero.sql',import.meta.url),'utf8')
 const crud=await readFile(new URL('../supabase/migrations/20261125_crud_turnos.sql',import.meta.url),'utf8')
+const customers=await readFile(new URL('../supabase/migrations/20261202_clientes_y_notificaciones.sql',import.meta.url),'utf8')
 const fixture=await readFile(new URL('./fixtures/organizaciones.sql',import.meta.url),'utf8')
 const uuid=(n)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 const orgA=uuid(1),orgB=uuid(2),adminA=uuid(3),userA=uuid(4),adminB=uuid(5),userB=uuid(6)
@@ -38,9 +39,9 @@ before(async()=>{
  for(const [id,org,pro,name,duration,price] of [[serviceA,orgA,null,'Corte',30,4500],[serviceB,orgB,null,'Corte B',30,5000],[longService,orgA,null,'Servicio largo',90,7000],[privateService,orgA,proA,'Solo A',30,3000]])
   await db.query('insert into servicios(id,organizacion_id,profesional_id,nombre,duracion_min,precio)values($1,$2,$3,$4,$5,$6)',[id,org,pro,name,duration,price])
  policies=(await db.query('select * from pg_policies order by policyname')).rows
- await db.exec(migration);await db.exec(migration);await db.exec(onboarding);await db.exec(onboarding);await db.exec(crud);await db.exec(crud)
+ await db.exec(migration);await db.exec(migration);await db.exec(onboarding);await db.exec(onboarding);await db.exec(crud);await db.exec(crud);await db.exec(customers);await db.exec(customers)
 })
-beforeEach(async()=>{await db.exec('delete from turnos;delete from clientes')})
+beforeEach(async()=>{await db.exec('delete from turnos;delete from notificaciones_cliente;delete from cuentas_cliente;delete from clientes')})
 after(async()=>db.close())
 
 test('migration is repeatable and leaves existing policies and records intact',async()=>{
@@ -192,4 +193,60 @@ test('CRUD rejects past creation, invalid data and anonymous writes',async()=>{
  await assert.rejects(save(adminA,{phone:'abcdef'}),/Teléfono inválido/)
  await assert.rejects(save(adminA,{status:'desconocido'}),/Estado inválido/)
  await assert.rejects(role('anon',null,'select turnia_v2_eliminar_turno($1)',[token()]),/permission denied/)
+})
+
+const customerA=uuid(601),customerB=uuid(602)
+async function customerRequest(user,options={}){
+ const r=await role('authenticated',user,'select turnia_v3_solicitar_cliente($1,$2,$3::date,$4::time,$5,$6,$7,$8) as receipt',
+ [proA,serviceA,options.date??'2099-05-01',options.time??'10:00','Cliente de prueba','1112345678',false,options.token??token()])
+ return r.rows[0].receipt
+}
+const mine=async(user)=>(await role('authenticated',user,'select turnia_v3_mis_turnos() as items')).rows[0].items
+const notifications=async(user)=>(await role('authenticated',user,'select * from turnia_v3_notificaciones()')).rows
+
+test('customer onboarding grants no barber profile or organization',async()=>{
+ for(const id of [customerA,customerB])await db.query('insert into auth.users(id)values($1)on conflict do nothing',[id])
+ const before=(await db.query('select count(*)::int n from organizaciones')).rows[0].n
+ await role('authenticated',customerA,"select turnia_v3_preparar_cliente('Cliente A')")
+ assert.equal((await db.query('select count(*)::int n from perfiles where id=$1',[customerA])).rows[0].n,0)
+ assert.equal((await db.query('select count(*)::int n from organizaciones')).rows[0].n,before)
+ await assert.rejects(role('anon',null,'select turnia_v3_mis_turnos()'),/permission denied/)
+})
+test('customer reservations persist privately and cannot be claimed by another account',async()=>{
+ const key=token(),t=await customerRequest(customerA,{token:key})
+ assert.equal((await customerRequest(customerA,{token:key})).id,t.id)
+ assert.deepEqual((await mine(customerA)).map(t=>t.id),[t.id])
+ assert.deepEqual(await mine(customerB),[])
+ await assert.rejects(customerRequest(customerB,{token:key}),/ya utilizado/)
+ await request({time:'11:00'}) // guest reservation, same phone: must not appear in customer history
+ assert.equal((await mine(customerA)).length,1)
+ await assert.rejects(change(customerA,t.id,'confirmado'),/perfil requerido/)
+})
+test('approval, rejection and rescheduling generate durable customer-only notifications',async()=>{
+ const t=await customerRequest(customerA)
+ await change(userA,t.id,'confirmado')
+ let rows=await notifications(customerA)
+ assert.equal(rows.length,1);assert.equal(rows[0].tipo,'aprobado');assert.equal(rows[0].leida_at,null)
+ await save(adminA,{id:t.id,time:'11:00',status:'confirmado'})
+ rows=await notifications(customerA);assert(rows.some(n=>n.tipo==='reprogramado'&&n.datos.hora.startsWith('11:00')))
+ assert.deepEqual(await notifications(customerB),[])
+ const notice=rows[0]
+ const other=(await role('authenticated',customerB,'select turnia_v3_leer_notificacion($1) as ok',[notice.id])).rows[0].ok
+ assert.equal(other,false)
+ await role('authenticated',customerA,'select turnia_v3_leer_notificacion($1)',[notice.id])
+ assert((await notifications(customerA)).find(n=>n.id===notice.id).leida_at)
+ const pending=await customerRequest(customerA,{time:'16:00'})
+ await change(userA,pending.id,'cancelado')
+ assert((await notifications(customerA)).some(n=>n.tipo==='rechazado'))
+})
+test('physical deletion retains an owned notification and legacy bookings are never phone-linked',async()=>{
+ const t=await customerRequest(customerA)
+ await remove(adminA,t.id)
+ assert.deepEqual(await mine(customerA),[])
+ const notice=(await notifications(customerA))[0]
+ assert.equal(notice.tipo,'eliminado');assert.equal(notice.turno_id,null);assert.equal(notice.datos.turno_id,t.id)
+ const guest=await request()
+ await change(userA,guest.id,'confirmado')
+ assert.equal((await notifications(customerA)).length,1)
+ await assert.rejects(role('authenticated',customerB,'select * from notificaciones_cliente'),/permission denied/)
 })

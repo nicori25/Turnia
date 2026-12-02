@@ -60,7 +60,7 @@ async function remove() {
       <div class="detail-actions">
         <router-link v-if="!saving" class="btn btn--coral detail-edit" :to="{ name: 'admin-turno-editar', params: { id: turno.id } }">Modificar turno</router-link>
         <button class="btn btn--coral" :disabled="saving || !canConfirm" @click="update('confirmado')">Confirmar turno</button>
-        <button class="btn btn--ghost" :disabled="saving || turno.status === 'cancelado'" @click="update('cancelado')">Cancelar turno</button>
+        <button class="btn btn--ghost" :disabled="saving || turno.status === 'cancelado'" @click="update('cancelado')">{{ turno.status === 'pendiente' ? 'Rechazar solicitud' : 'Cancelar turno' }}</button>
         <button class="btn btn--ghost detail-delete" :disabled="saving" @click="remove">Eliminar turno</button>
       </div>
       <p v-if="turno.status === 'pendiente' && !canConfirm" class="form-error" role="status">La fecha o el horario ya pasaron.</p>

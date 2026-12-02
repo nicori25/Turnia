@@ -1,11 +1,33 @@
 import { reactive } from 'vue'
 import { getSupabase, supabase } from '../lib/supabaseClient.js'
-import { prepareAccount } from '../services/turnia.js'
+import { prepareAccount, prepareCustomer } from '../services/turnia.js'
+import { authRedirect } from '../utils/authRedirect.js'
 
-export const authState = reactive({ user: null, ready: false, error: '' })
+function storedMode(user) {
+  try {
+    const value = localStorage.getItem('turnia.authMode')
+    if (user?.id === localStorage.getItem('turnia.authModeUser') && ['client','barber'].includes(value)) return value
+  } catch {}
+  return user?.user_metadata?.account_type === 'cliente' ? 'client' : 'barber'
+}
+function setMode(mode, user) {
+  authState.mode = mode
+  try {
+    localStorage.setItem('turnia.authMode', mode)
+    if (user?.id) localStorage.setItem('turnia.authModeUser', user.id)
+    else localStorage.removeItem('turnia.authModeUser')
+  } catch {}
+}
+export function recoveryRequested() {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('auth') === 'recovery'
+}
+export const authState = reactive({ user: null, ready: false, error: '', mode: 'barber', recovery: false })
 async function ensureAccount() {
-  try { await prepareAccount(); authState.error = '' }
-  catch (e) { authState.error = e.message; e.accountSetup = true; throw e }
+  try {
+    if (authState.mode === 'client') await prepareCustomer()
+    else await prepareAccount()
+    authState.error = ''
+  } catch (e) { authState.error = e.message; e.accountSetup = true; throw e }
 }
 let initialization
 export function initAuth() {
@@ -13,34 +35,66 @@ export function initAuth() {
   initialization = (async () => {
     try {
       const client = getSupabase()
-      client.auth.onAuthStateChange((_event, session) => { authState.user = session?.user ?? null })
+      client.auth.onAuthStateChange((event, session) => {
+        authState.user = session?.user ?? null
+        if (session) authState.mode = storedMode(session.user)
+        if (event === 'PASSWORD_RECOVERY' || (recoveryRequested() && session)) authState.recovery = true
+      })
       const { data, error } = await client.auth.getSession()
       if (error) throw error
       authState.user = data.session?.user ?? null
-      if (authState.user) await ensureAccount()
-    } catch (e) {
-      authState.error = supabase ? e.message : 'Falta configurar Supabase.'
-    } finally { authState.ready = true }
+      authState.mode = storedMode(authState.user)
+      if (recoveryRequested() && authState.user) authState.recovery = true
+      if (authState.user && !authState.recovery) await ensureAccount()
+    } catch (e) { authState.error = supabase ? e.message : 'Falta configurar Supabase.' }
+    finally { authState.ready = true }
   })()
   return initialization
 }
 export async function register({ email, password, businessName }) {
-  const { data, error } = await getSupabase().auth.signUp({ email, password,
+  const { data, error } = await getSupabase().auth.signUp({ email: email.trim(), password,
     options: { data: { business_name: businessName.trim() } } })
   if (error) throw error
+  setMode('barber', data.user)
   authState.user = data.session?.user ?? null
   if (data.session) await ensureAccount()
   return data
 }
-export async function login({ email, password }) {
-  const { data, error } = await getSupabase().auth.signInWithPassword({ email, password })
+export async function registerCustomer({ email, password, name }) {
+  const { data, error } = await getSupabase().auth.signUp({ email: email.trim(), password,
+    options: { data: { account_type: 'cliente', display_name: name.trim() },
+      emailRedirectTo: authRedirect(window.location.origin, import.meta.env.BASE_URL) } })
   if (error) throw error
+  setMode('client', data.user)
   authState.user = data.session?.user ?? null
-  await ensureAccount()
+  if (data.session) await ensureAccount()
   return data
+}
+export async function login({ email, password, asClient = false }) {
+  const { data, error } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password })
+  if (error) throw error
+  setMode(asClient ? 'client' : 'barber', data.user)
+  authState.user = data.session?.user ?? null
+  if (!authState.recovery) await ensureAccount()
+  return data
+}
+export async function recoverPassword(email) {
+  const { error } = await getSupabase().auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: authRedirect(window.location.origin, import.meta.env.BASE_URL, true),
+  })
+  if (error) throw error
+}
+export async function changePassword(password) {
+  const { error } = await getSupabase().auth.updateUser({ password })
+  if (error) throw error
+  await logout()
 }
 export async function logout() {
   const { error } = await getSupabase().auth.signOut()
   if (error) throw error
-  authState.user = null
+  authState.user = null; authState.recovery = false
+  if (recoveryRequested()) {
+    const url = new URL(window.location.href); url.searchParams.delete('auth')
+    window.history.replaceState(window.history.state, '', url.href)
+  }
 }

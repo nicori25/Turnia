@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { authState } from '../../store/auth'
 import { useRouter } from 'vue-router'
 import { booking, selectedService, submitBooking, totalPrice, validPhone, VIP_SURCHARGE } from '../../store/booking'
 import { availability, isSlotAvailable, refreshAvailability } from '../../store/turnos'
@@ -39,6 +40,7 @@ async function confirm() {
   <div class="screen screen--client" v-if="service">
     <div class="card">
       <router-link class="back-link" :to="{ name: 'select-service' }">← Cambiar fecha u horario</router-link>
+      <p v-if="!authState.user || authState.mode !== 'client'" class="form-notice">Para ver este turno y recibir avisos, <router-link :to="{ name: 'client-login', query: { next: 'confirm-data' } }">ingresá como cliente</router-link> antes de enviarlo. Si seguís sin cuenta, no se asociará a tu historial.</p>
       <div class="step-indicator">
         <span class="step-indicator__num">2</span>
         <span class="step-indicator__label">de 3 — tus datos</span>

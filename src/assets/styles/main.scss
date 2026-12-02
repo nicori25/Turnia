@@ -228,3 +228,21 @@ a {
 .option[aria-pressed='true'] .option__price {
   color: var(--color-teal);
 }
+
+// Cuenta de cliente, historial y avisos.
+.account-card { display: flex; flex-direction: column; gap: 16px; }
+.account-card fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.account-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-teal); }
+.customer-dashboard { max-width: 720px; margin: auto; padding: 28px 20px; }
+.customer-dashboard h1 { margin-bottom: 14px; }
+.customer-actions { display: flex; gap: 12px; margin: 20px 0; }
+.customer-actions a { text-decoration: none; }
+.customer-list { list-style: none; padding: 0; display: grid; gap: 14px; }
+.customer-list .card { max-width: none; display: grid; gap: 10px; overflow-wrap: anywhere; }
+.customer-nav { max-width: 900px; margin: auto; padding: 14px 20px; }
+.customer-nav nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.customer-nav button, .customer-nav nav a { cursor: pointer; color: var(--color-text); background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 8px; padding: 10px 14px; min-height: 44px; font: inherit; text-decoration: none; }
+.customer-toast { padding: 12px; margin-top: 12px; background: var(--color-teal-dim); border-radius: 8px; }
+.notifications-panel { margin-top: 14px; padding: 18px; border: 1px solid var(--color-border); border-radius: 10px; }
+.notifications-panel ul { list-style: none; padding: 0; }
+.notifications-panel li { padding: 16px 0; border-bottom: 1px solid var(--color-border); }

@@ -50,6 +50,7 @@ async function submit() {
         {{ loading ? 'Ingresando…' : 'Entrar' }}
       </button>
 
+      <router-link class="back-link" :to="{ name: 'recover-password' }">Olvidé mi contraseña</router-link>
       <router-link class="back-link" :to="{ name: 'admin-registro' }">
         No tenés cuenta todavía — registrate
       </router-link>

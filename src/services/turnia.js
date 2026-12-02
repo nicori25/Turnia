@@ -37,3 +37,9 @@ export function normalizeAppointment(row) {
     client: row.cliente_nombre, phone: row.cliente_telefono, service: row.servicio_nombre ?? row.servicios?.nombre ?? 'Servicio',
     status: row.estado, vip: row.vip, price: Number(row.precio_total) }
 }
+
+export const prepareCustomer = () => rpc('turnia_v3_preparar_cliente', { p_nombre: null })
+export const requestCustomerBooking = (data) => rpc('turnia_v3_solicitar_cliente', data)
+export const myAppointments = () => rpc('turnia_v3_mis_turnos')
+export const myNotifications = () => rpc('turnia_v3_notificaciones')
+export const readNotification = (id) => rpc('turnia_v3_leer_notificacion', { p_id: id })

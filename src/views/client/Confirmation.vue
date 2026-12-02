@@ -1,5 +1,6 @@
 <script setup>
 import { useRouter } from 'vue-router'
+import { authState } from '../../store/auth'
 import { booking, selectedService, totalPrice, resetBooking } from '../../store/booking'
 import { formatDate } from '../../utils/dates'
 
@@ -36,6 +37,7 @@ function backToHome() {
         La solicitud se guardó en la barbería. El horario queda retenido mientras el profesional revisa la solicitud.
       </p>
 
+      <router-link v-if="authState.user && authState.mode === 'client'" class="btn btn--teal" :to="{ name: 'my-appointments' }">Ver mis turnos y avisos</router-link>
       <button class="btn btn--ghost" @click="backToHome">Volver al inicio</button>
     </div>
   </div>

@@ -37,3 +37,10 @@ test('database UUIDs, dates and numeric price are preserved',()=>{
  assert.equal(t.id,'uuid');assert.equal(t.time,'10:00');assert.equal(t.price,4500)
  assert.equal(publicError({code:'PGRST202'}),'Falta aplicar la actualización de la base de datos en Supabase.')
 })
+
+import { authRedirect } from '../src/utils/authRedirect.js'
+test('recovery redirect preserves the Pages base and avoids a competing URL fragment',()=>{
+ const url=new URL(authRedirect('https://nicori25.github.io','/Turnia/',true))
+ assert.equal(url.pathname,'/Turnia/');assert.equal(url.searchParams.get('auth'),'recovery');assert.equal(url.hash,'')
+ assert.equal(authRedirect('https://example.com','/'), 'https://example.com/')
+})

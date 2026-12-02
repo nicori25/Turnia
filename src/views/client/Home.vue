@@ -13,11 +13,12 @@ function startBooking() {
 <template>
   <div class="screen screen--client">
     <div class="card home-card">
-      <p class="home-card__eyebrow">Martín Barber Studio</p>
+      <p class="home-card__eyebrow">Reservas para barberías</p>
       <h1 class="home-card__title">Turnia</h1>
       <p class="home-card__tagline">Agenda sin vueltas para tu barbería.</p>
 
       <div class="home-card__actions">
+        <router-link class="btn btn--teal" :to="{ name: 'client-login' }">Ingresar como cliente · Mis turnos</router-link>
         <button class="btn btn--teal" @click="startBooking">Reservar turno</button>
         <router-link class="btn btn--ghost" :to="{ name: 'admin-login' }">
           Soy el barbero

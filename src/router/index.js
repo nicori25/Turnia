@@ -1,6 +1,6 @@
 import { watch } from 'vue'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
-import { authState, initAuth } from '../store/auth'
+import { authState, initAuth, recoveryRequested } from '../store/auth'
 
 const routes = [
   {
@@ -23,6 +23,11 @@ const routes = [
     name: 'confirmation',
     component: () => import('../views/client/Confirmation.vue'),
   },
+  { path: '/cuenta/ingresar', name: 'client-login', component: () => import('../views/account/CustomerAccess.vue') },
+  { path: '/cuenta/registro', name: 'client-register', component: () => import('../views/account/CustomerAccess.vue'), props: { registration: true } },
+  { path: '/mis-turnos', name: 'my-appointments', component: () => import('../views/account/MyAppointments.vue'), meta: { requiresAuth: true, client: true } },
+  { path: '/recuperar', name: 'recover-password', component: () => import('../views/account/RecoverPassword.vue') },
+  { path: '/restablecer', name: 'reset-password', component: () => import('../views/account/ResetPassword.vue') },
   {
     path: '/admin/login',
     name: 'admin-login',
@@ -70,16 +75,21 @@ const router = createRouter({
 
 // Las pantallas del panel del barbero requieren sesión activa en Supabase.
 router.beforeEach(async (to) => {
-  if (to.meta.requiresAuth) await initAuth()
+  if (to.meta.requiresAuth || to.name === 'reset-password' || recoveryRequested()) await initAuth()
+  if ((authState.recovery || recoveryRequested()) && to.name !== 'reset-password') return { name: 'reset-password' }
   if (to.meta.requiresAuth && !authState.user) {
-    return { name: 'admin-login' }
+    return { name: to.meta.client ? 'client-login' : 'admin-login' }
   }
+  if (to.meta.requiresAuth && !to.meta.client && authState.mode === 'client') return { name: 'my-appointments' }
+  if (to.meta.client && authState.user && authState.mode !== 'client') return { name: 'client-login' }
 })
 
 watch(() => authState.user, (user) => {
   if (authState.ready && !user && router.currentRoute.value.meta.requiresAuth) {
-    router.replace({ name: 'admin-login' })
+    router.replace({ name: router.currentRoute.value.meta.client ? 'client-login' : 'admin-login' })
   }
 })
+
+watch(() => authState.recovery, (value) => { if (value) router.replace({ name: 'reset-password' }) })
 
 export default router
