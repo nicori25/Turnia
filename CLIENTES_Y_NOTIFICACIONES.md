@@ -29,7 +29,7 @@ Para otra URL de publicación, reemplazar esas direcciones por la raíz real de 
 - Iniciar sesión como cliente y elegir **Reservar un turno** dentro de **Mis turnos**. La reserva aparece en **Mis turnos**, incluso al cerrar y volver a abrir la web.
 - Cuando el barbero confirma, rechaza o modifica el turno desde su panel, el aviso se guarda en la base de datos. El panel de cliente consulta novedades cada 15 segundos y al volver a la ventana; también permite actualizar manualmente los turnos.
 - **Notificaciones** muestra los últimos 100 avisos y permite marcarlos como leídos. El contador corresponde a los avisos sin leer dentro de esa lista. **Mis turnos** muestra las últimas 100 reservas por fecha.
-- **Activar avisos del navegador** solicita permiso al usuario. Los avisos del sistema requieren compatibilidad y HTTPS, y se detectan mientras la web esté abierta. Con la web cerrada no hay push ni email de cambios de turnos; los avisos guardados se ven al volver a ingresar.
+- **Activar notificaciones en el celular** registra el dispositivo para Web Push. Requiere activar la Edge Function y las claves en Supabase; ver `INSTALACION_Y_NOTIFICACIONES.md`. Una vez activado el servidor, los cambios del barbero pueden llegar con la app cerrada. Los avisos guardados dentro de Turnia no requieren push. No se envían correos de cambios de turno.
 - **Olvidé mi contraseña** envía un enlace de recuperación. Elegir una contraseña nueva, repetirla y volver a iniciar sesión.
 
 Las reservas anteriores o hechas como invitado siguen en la agenda del barbero. No se asignan a una cuenta automáticamente por coincidencia de nombre o teléfono. Las reservas creadas por el barbero tampoco se adjudican automáticamente a una cuenta.
@@ -56,3 +56,7 @@ El propietario de una reserva se toma de `auth.uid()` en el servidor. El histori
 `npm test` comprueba fechas, URLs de recuperación y las reglas SQL con PostgreSQL local (PGlite), incluyendo aislamiento entre dos clientes, reintentos, notificaciones y conservación de las políticas anteriores. La migración se prueba dos veces para comprobar que puede repetirse. La compilación se valida con `VITE_ROUTER_MODE=hash npm run build -- --base /Turnia/`.
 
 La interfaz también se verifica en Chromium con respuestas de Auth y RPC simuladas: registro, ingreso, reserva, recarga del historial, aprobación, reprogramación, lectura de avisos y recuperación. Estas pruebas no envían correos ni modifican usuarios reales. No sustituyen la comprobación final del correo y las URLs en el Supabase publicado.
+
+## PWA y acciones del cliente
+
+Para instalar Turnia y activar cancelación/reprogramación, ejecutar después de los SQL anteriores `supabase/migrations/20261202_turnos_cliente_y_push.sql`. Los pasos de instalación y el despliegue del servidor push están en `INSTALACION_Y_NOTIFICACIONES.md`. Instalar la PWA por sí solo no activa el envío con la app cerrada.

@@ -6,6 +6,7 @@ export function publicError(error) {
   if (/pasado/i.test(message)) return 'La fecha o el horario ya pasaron. Elegí otro turno.'
   if (/Teléfono inválido|Nombre inválido|Estado inválido|ya utilizado/i.test(message)) return message
   if (/Servicio no disponible|Horario inválido/.test(message)) return message
+  if (/El turno cambió|El turno está cancelado|notificaciones móviles|Suscripción push inválida|Ya activaste avisos|La configuración de avisos cambió|Renová la suscripción|Profesional no disponible/.test(message)) return message
   if (/nombre del local|todavía no está vinculada|vinculación de organización/i.test(message)) return message
   if (/42501|permiso|Sesión requerida/i.test(message) || error?.code === '42501') return 'No tenés permiso para realizar esta operación. Volvé a iniciar sesión.'
   if (/PGRST202|PGRST205|42883|42P01/.test(error?.code ?? '')) return 'Falta aplicar la actualización de la base de datos en Supabase.'
@@ -43,3 +44,13 @@ export const requestCustomerBooking = (data) => rpc('turnia_v4_reservar', data)
 export const myAppointments = () => rpc('turnia_v3_mis_turnos')
 export const myNotifications = () => rpc('turnia_v3_notificaciones')
 export const readNotification = (id) => rpc('turnia_v3_leer_notificacion', { p_id: id })
+export const customerSlots = (id, date) => rpc('turnia_v5_horarios_cliente', { p_id: id, p_fecha: date })
+export const changeMyAppointment = (record, action, date = null, time = null) => rpc('turnia_v5_cambiar_mi_turno', {
+  p_id: record.id, p_accion: action, p_fecha_actual: record.fecha, p_hora_actual: record.hora,
+  p_fecha: date, p_hora: time,
+})
+export const pushConfig = () => rpc('turnia_v5_push_config')
+export const subscribePush = (subscription, owner, publicKey) => rpc('turnia_v5_suscribir_push', {
+  p_usuario_actual: owner, p_clave_publica: publicKey, p_endpoint: subscription.endpoint, p_p256dh: subscription.keys.p256dh, p_auth: subscription.keys.auth,
+})
+export const unsubscribePush = (endpoint) => rpc('turnia_v5_desuscribir_push', { p_endpoint: endpoint })

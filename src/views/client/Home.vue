@@ -1,4 +1,5 @@
 <script setup>
+import InstallApp from '../../components/InstallApp.vue'
 import { authState } from '../../store/auth'
 </script>
 
@@ -16,6 +17,7 @@ import { authState } from '../../store/auth'
           Soy el barbero
         </router-link>
       </div>
+      <InstallApp />
     </div>
   </div>
 </template>

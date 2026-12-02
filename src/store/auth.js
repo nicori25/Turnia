@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { getSupabase, supabase } from '../lib/supabaseClient.js'
 import { prepareAccount, prepareCustomer } from '../services/turnia.js'
+import { disablePush } from '../pwa/push.js'
 import { authRedirect } from '../utils/authRedirect.js'
 
 function storedMode(user) {
@@ -56,6 +57,7 @@ export function initAuth() {
   return initialization
 }
 export async function register({ email, password, businessName }) {
+  await disablePush()
   const { data, error } = await getSupabase().auth.signUp({ email: email.trim(), password,
     options: { data: { business_name: businessName.trim() } } })
   if (error) throw error
@@ -65,6 +67,7 @@ export async function register({ email, password, businessName }) {
   return data
 }
 export async function registerCustomer({ email, password, name }) {
+  await disablePush()
   const { data, error } = await getSupabase().auth.signUp({ email: email.trim(), password,
     options: { data: { account_type: 'cliente', display_name: name.trim() },
       emailRedirectTo: authRedirect(window.location.origin, import.meta.env.BASE_URL) } })
@@ -75,6 +78,7 @@ export async function registerCustomer({ email, password, name }) {
   return data
 }
 export async function login({ email, password, asClient = false }) {
+  await disablePush()
   const { data, error } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password })
   if (error) throw error
   setMode(asClient ? 'client' : 'barber', data.user)
@@ -94,6 +98,7 @@ export async function changePassword(password) {
   await logout()
 }
 export async function logout() {
+  await disablePush()
   const { error } = await getSupabase().auth.signOut()
   if (error) throw error
   authState.user = null; authState.customer = null; authState.recovery = false

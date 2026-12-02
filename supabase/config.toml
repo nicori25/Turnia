@@ -1,0 +1,6 @@
+project_id = "turnia"
+
+# El worker usa una clave privada de invocación verificada en su handler.
+# Las suscripciones de clientes se gestionan por RPC con JWT, nunca por este endpoint.
+[functions.push-worker]
+verify_jwt = false

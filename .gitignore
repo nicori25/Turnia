@@ -2,3 +2,8 @@
 /dist/
 .env.*
 !.env.example
+
+# Claves privadas de Web Push generadas localmente.
+.turnia-push-secrets.env
+supabase/push-activation.local.sql
+supabase/.temp/

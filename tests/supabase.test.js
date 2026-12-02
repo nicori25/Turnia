@@ -1,6 +1,9 @@
 import test,{before,beforeEach,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
+import {readFile,mkdtemp,mkdir,rm,stat} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {preparePushSetup} from '../scripts/setup-web-push.mjs'
 import {PGlite} from '@electric-sql/pglite'
 import {btree_gist} from '@electric-sql/pglite/contrib/btree_gist'
 const migration=await readFile(new URL('../supabase/migrations/20261119_organizaciones_profesionales.sql',import.meta.url),'utf8')
@@ -11,7 +14,7 @@ const fixture=await readFile(new URL('./fixtures/organizaciones.sql',import.meta
 const uuid=(n)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 const orgA=uuid(1),orgB=uuid(2),adminA=uuid(3),userA=uuid(4),adminB=uuid(5),userB=uuid(6)
 const proA=uuid(7),proB=uuid(8),proC=uuid(9),serviceA=uuid(10),serviceB=uuid(11),longService=uuid(12),privateService=uuid(13)
-let db,policies,tokenId=100
+let db,policies,tokenId=100,mobileReady=false
 async function role(name,user,sql,params=[]){
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user??''])
  await db.exec(`set role ${name}`)
@@ -27,7 +30,7 @@ const change=(user,id,status)=>role('authenticated',user,'select turnia_v2_estad
 const agenda=async(user,date='2099-05-01')=>(await role('authenticated',user,'select * from turnia_v2_agenda($1::date,null)',[date])).rows
 before(async()=>{
  db=new PGlite({extensions:{btree_gist}})
- await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}', email text);
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}', email text);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;`)
  await db.exec(fixture)
@@ -41,7 +44,7 @@ before(async()=>{
  policies=(await db.query('select * from pg_policies order by policyname')).rows
  await db.exec(migration);await db.exec(migration);await db.exec(onboarding);await db.exec(onboarding);await db.exec(crud);await db.exec(crud);await db.exec(customers);await db.exec(customers)
 })
-beforeEach(async()=>{await db.exec('delete from turnos;delete from notificaciones_cliente;delete from cuentas_cliente;delete from clientes')})
+beforeEach(async()=>{await db.exec('delete from turnos;delete from notificaciones_cliente;delete from cuentas_cliente;delete from clientes');if(mobileReady)await db.exec("delete from push_suscripciones;update turnia_push_config set enabled=false,public_key=null")})
 after(async()=>db.close())
 
 test('migration is repeatable and leaves existing policies and records intact',async()=>{
@@ -313,4 +316,173 @@ test('barber manual appointments retain phone CRUD after the account-only migrat
  const row=(await db.query('select * from turnos where id=$1',[t.id])).rows[0]
  assert.equal(row.cliente_telefono,'1198765432');assert.equal(row.cliente_nombre,'Cliente presencial');assert.equal(row.cliente_email,null)
  await assert.rejects(save(adminA,{phone:'invalid'}),/Teléfono inválido/)
+})
+
+const mobile=await readFile(new URL('../supabase/migrations/20261202_turnos_cliente_y_push.sql',import.meta.url),'utf8')
+const manage=async(user,t,action,date=null,time=null)=>(await role('authenticated',user,'select turnia_v5_cambiar_mi_turno($1,$2,$3::date,$4::time,$5::date,$6::time) as receipt',[t.id,action,t.fecha,t.hora,date,time])).rows[0].receipt
+const slotsFor=async(user,id,date='2099-05-01')=>(await role('authenticated',user,'select * from turnia_v5_horarios_cliente($1,$2::date)',[id,date])).rows
+const owned=async(user=customerA,options={})=>{await profile(user);return accountRequest(user,options)}
+test('mobile migration is repeatable, preserves RLS and keeps its helper private',async()=>{
+ await db.exec(mobile);await db.exec(mobile);mobileReady=true
+ assert.deepEqual((await db.query('select * from pg_policies order by policyname')).rows,policies)
+ const t=await owned()
+ await assert.rejects(role('authenticated',customerA,'select turnia_v5_mi_turno($1)',[t.id]),/permission denied/)
+ await assert.rejects(role('anon',null,'select turnia_v5_cambiar_mi_turno($1,$2,$3::date,$4::time,null,null)',[t.id,'cancelar',t.fecha,t.hora]),/permission denied/)
+})
+test('client cancellation is private, repeatable, frees the slot and uses a client-specific notice',async()=>{
+ const t=await owned();await change(userA,t.id,'confirmado')
+ await assert.rejects(manage(customerB,t,'cancelar'),/sin permiso/)
+ await assert.rejects(manage(adminA,t,'cancelar'),/sin permiso/)
+ assert.equal((await manage(customerA,t,'cancelar')).estado,'cancelado')
+ const count=(await notifications(customerA)).length
+ await manage(customerA,t,'cancelar');assert.equal((await notifications(customerA)).length,count)
+ assert((await notifications(customerA)).some(n=>n.tipo==='cancelado_cliente'&&n.mensaje.startsWith('Cancelaste')))
+ await accountRequest(customerA)
+ assert.equal((await mine(customerA)).length,2)
+})
+test('client rescheduling preserves snapshots, requires approval and an exact retry preserves later acceptance',async()=>{
+ const t=await owned();await change(userA,t.id,'confirmado')
+ const result=await manage(customerA,t,'reprogramar','2099-05-02','11:00')
+ assert.equal(result.estado,'pendiente')
+ const row=(await db.query('select * from turnos where id=$1',[t.id])).rows[0]
+ assert.equal(row.cliente_nombre,t.cliente_nombre);assert.equal(row.cliente_email,t.cliente_email);assert.equal(Number(row.precio_total),Number(t.precio_total))
+ assert.equal(row.duracion_min,30);assert.equal(row.usuario_cliente_id,customerA)
+ await accountRequest(customerA) // old slot is free
+ assert((await notifications(customerA)).some(n=>n.tipo==='reprogramado_cliente'))
+ await change(userA,t.id,'confirmado')
+ assert.equal((await manage(customerA,t,'reprogramar','2099-05-02','11:00')).estado,'confirmado')
+})
+test('conflicts, stale versions and past/cancelled appointments cannot be rescheduled',async()=>{
+ await owned(customerA,{service:longService})
+ const t=await owned(customerB,{time:'12:30'})
+ const available=await slotsFor(customerB,t.id)
+ assert(!available.some(x=>x.hora==='11:00:00'));assert(available.some(x=>x.hora==='12:30:00'))
+ await assert.rejects(slotsFor(customerA,t.id),/sin permiso/)
+ await assert.rejects(manage(customerB,t,'reprogramar','2099-05-01','11:00'),/ocupado/)
+ assert.equal((await db.query('select hora from turnos where id=$1',[t.id])).rows[0].hora,'12:30:00')
+ await assert.rejects(manage(customerB,t,'reprogramar','2000-01-01','16:00'),/pasado/)
+ await assert.rejects(manage(customerB,t,'confirmar'),/Acción inválida/)
+ await save(adminA,{id:t.id,time:'16:00'})
+ await assert.rejects(manage(customerB,t,'cancelar'),/El turno cambió/)
+ const latest={...t,hora:'16:00:00'}
+ await manage(customerB,latest,'cancelar')
+ await assert.rejects(manage(customerB,latest,'reprogramar','2099-05-02','11:00'),/cancelado/)
+ const past=await owned(customerA,{time:'18:30'})
+ await db.query("update turnos set fecha='2000-01-01' where id=$1",[past.id])
+ await assert.rejects(manage(customerA,{...past,fecha:'2000-01-01'},'cancelar'),/pasado/)
+})
+const endpointA='https://fcm.googleapis.com/fcm/send/device-a',endpointB='https://web.push.apple.com/device-b'
+const sub=async(user,endpoint=endpointA,key='B'+'a'.repeat(86),auth='b'.repeat(22))=>role('authenticated',user,'select turnia_v5_suscribir_push($1,$2,$3,$4,$5)',[endpoint,key,auth,user,(await db.query('select public_key from turnia_push_config')).rows[0].public_key])
+async function enableServer(){await db.exec("update turnia_push_config set enabled=true,public_key='public-test-key'")}
+const claim=async()=>(await role('service_role',null,'select * from turnia_push_reclamar(30)')).rows.map(r=>r.turnia_push_reclamar)
+const ack=async(job,result,claimId=job.claim)=>(await role('service_role',null,'select turnia_push_resultado($1,$2,$3,$4) as ok',[job.id,claimId,result,null])).rows[0].ok
+
+test('push settings start disabled and subscription RPCs reject other roles, hosts and account takeover',async()=>{
+ await profile(customerA);await profile(customerB)
+ const config=(await role('authenticated',customerA,'select turnia_v5_push_config() as settings')).rows[0].settings
+ assert.equal(config.enabled,false);assert.equal(config.publicKey,null)
+ await assert.rejects(sub(customerA),/no están configuradas/)
+ await enableServer();await sub(customerA)
+ await assert.rejects(role('authenticated',customerA,'select turnia_v5_suscribir_push($1,$2,$3,$4,$5)',[endpointB,'B'+'a'.repeat(86),'b'.repeat(22),customerA,'stale-key']),/configuración de avisos cambió/)
+ await assert.rejects(sub(customerB),/Renová la suscripción/)
+ await assert.rejects(sub(customerA,'https://127.0.0.1/private'),/inválida/)
+ await assert.rejects(sub(customerA,'https://fcm.googleapis.com@evil.test/token'),/inválida/)
+ await assert.rejects(sub(customerA,endpointB,'short'),/inválida/)
+ await assert.rejects(role('anon',null,'select turnia_v5_push_config()'),/permission denied/)
+ for(const table of ['push_suscripciones','push_outbox','turnia_push_config'])await assert.rejects(role('authenticated',customerA,`select * from ${table}`),/permission denied/)
+ await assert.rejects(role('authenticated',customerA,'select * from turnia_push_reclamar(30)'),/permission denied/)
+})
+test('barber changes enqueue only the owner devices; claims are leased and acknowledged by token',async()=>{
+ const t=await owned();await profile(customerB);await enableServer();await sub(customerA);await sub(customerB,endpointB)
+ await change(userA,t.id,'confirmado')
+ const jobs=await claim();assert.equal(jobs.length,1);assert.equal(jobs[0].endpoint,endpointA);assert(jobs[0].message.includes('aprobó'))
+ assert.deepEqual(await claim(),[])
+ assert.equal(await ack(jobs[0],'enviado',token()),false)
+ assert.equal(await ack(jobs[0],'reintentar'),true)
+ assert.deepEqual(await claim(),[])
+ await db.exec("update push_outbox set disponible_at=now()-interval '1 minute'")
+ const retry=(await claim())[0];assert.notEqual(retry.claim,jobs[0].claim)
+ assert.equal(await ack(jobs[0],'enviado'),false);assert.equal(await ack(retry,'enviado'),true)
+ assert.deepEqual(await claim(),[])
+})
+test('unsubscribe is owned, disables queued deliveries and expired provider subscriptions stop new pushes',async()=>{
+ const t=await owned();await enableServer();await sub(customerA)
+ await change(userA,t.id,'confirmado')
+ await role('authenticated',customerB,'select turnia_v5_desuscribir_push($1)',[endpointA])
+ assert.equal((await db.query('select activo from push_suscripciones')).rows[0].activo,true)
+ let jobs=await claim();assert.equal(jobs.length,1)
+ assert.equal(await ack(jobs[0],'expirado'),true)
+ assert.equal((await db.query('select activo from push_suscripciones')).rows[0].activo,false)
+ await save(userA,{id:t.id,time:'11:00',status:'confirmado'});assert.deepEqual(await claim(),[])
+ await sub(customerA);await change(userA,t.id,'cancelado')
+ await role('authenticated',customerA,'select turnia_v5_desuscribir_push($1)',[endpointA])
+ assert.deepEqual(await claim(),[])
+ assert((await notifications(customerA)).some(n=>n.tipo==='cancelado'))
+})
+
+test('an account used as both barber and client receives notices for the action actually performed',async()=>{
+ await db.query('update auth.users set email=$1 where id=$2',['admin@example.invalid',adminA])
+ const t=await owned(adminA);await change(adminA,t.id,'confirmado')
+ assert((await notifications(adminA)).some(n=>n.tipo==='aprobado'))
+ await manage(adminA,t,'cancelar');assert((await notifications(adminA)).some(n=>n.tipo==='cancelado_cliente'))
+})
+test('push claims survive a worker crash, reject a stale acknowledgment and stop after five attempts',async()=>{
+ const t=await owned();await enableServer();await sub(customerA);await change(userA,t.id,'confirmado')
+ const first=(await claim())[0]
+ await db.exec("update push_outbox set lease_until=now()-interval '1 minute'")
+ const second=(await claim())[0];assert(second);assert.notEqual(first.claim,second.claim)
+ assert.equal(await ack(first,'enviado'),false)
+ await db.exec("update push_outbox set intentos=5,lease_until=now()-interval '1 minute'")
+ assert.deepEqual(await claim(),[])
+ await assert.rejects(role('authenticated',customerB,'select turnia_v5_suscribir_push($1,$2,$3,$4,$5)',[endpointB,'B'+'a'.repeat(86),'b'.repeat(22),customerA,'public-test-key']),/Sesión requerida/)
+})
+
+test('push enrollment caps active devices without breaking retries or deactivation',async()=>{
+ await profile(customerA);await enableServer()
+ for(let i=0;i<10;i++)await sub(customerA,endpointA+i)
+ await sub(customerA,endpointA+'0')
+ await assert.rejects(sub(customerA,endpointA+'extra'),/10 dispositivos/)
+ await role('authenticated',customerA,'select turnia_v5_desuscribir_push($1)',[endpointA+'0'])
+ await sub(customerA,endpointA+'extra')
+ assert.equal((await db.query('select count(*)::int n from push_suscripciones where activo')).rows[0].n,10)
+})
+
+test('private setup files activate an idempotent webhook and cron without sending real requests',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'turnia-push-'))
+ try{
+  await mkdir(join(dir,'supabase'))
+  const output=preparePushSetup({url:'https://testproject.supabase.co',subject:'mailto:owner@example.invalid',directory:dir})
+  const stdout=JSON.stringify(output)
+  const env=Object.fromEntries((await readFile(join(dir,'.turnia-push-secrets.env'),'utf8')).trim().split('\n').map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]))
+  assert(!stdout.includes(env.TURNIA_VAPID_PRIVATE_KEY));assert(!stdout.includes(env.TURNIA_PUSH_WORKER_SECRET))
+  assert.equal((await stat(join(dir,'.turnia-push-secrets.env'))).mode&0o777,0o600)
+  const generated=await readFile(join(dir,'supabase/push-activation.local.sql'),'utf8')
+  assert(!generated.includes(env.TURNIA_VAPID_PRIVATE_KEY))
+  await db.exec(`create schema vault;create schema net;create schema cron;
+   create table vault.secrets(id uuid primary key default gen_random_uuid(),name text unique,secret text);
+   create view vault.decrypted_secrets as select id,name,secret as decrypted_secret from vault.secrets;
+   create function vault.create_secret(text,text) returns uuid language sql as $$insert into vault.secrets(secret,name)values($1,$2)returning id$$;
+   create function vault.update_secret(uuid,text) returns void language sql as $$update vault.secrets set secret=$2 where id=$1$$;
+   create table net.requests(id bigserial primary key,url text,headers jsonb,body jsonb);
+   create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds integer)returns bigint language sql as $$insert into net.requests(url,headers,body)values($1,$2,$3)returning id$$;
+   create table cron.job(jobid bigserial primary key,jobname text,schedule text,command text);
+   create function cron.schedule(text,text,text)returns bigint language sql as $$insert into cron.job(jobname,schedule,command)values($1,$2,$3)returning jobid$$;
+   create function cron.unschedule(bigint)returns boolean language plpgsql as $$begin delete from cron.job where jobid=$1;return found;end$$;
+  `)
+  // pg_net/pg_cron themselves are Supabase extensions; exercise their exact function contracts locally.
+  const activation=generated.replace(/^create extension if not exists (pg_net|pg_cron)[^;]+;/gm,'')
+  await db.exec(activation);await db.exec(activation)
+  assert.equal((await db.query('select count(*)::int n from cron.job')).rows[0].n,1)
+  assert.equal((await db.query('select public_key from turnia_push_config')).rows[0].public_key,env.TURNIA_VAPID_PUBLIC_KEY)
+  const t=await owned();await sub(customerA);await change(userA,t.id,'confirmado')
+  const requests=(await db.query('select * from net.requests')).rows
+  assert.equal(requests.length,1);assert.equal(requests[0].url,'https://testproject.supabase.co/functions/v1/push-worker')
+  assert.equal(requests[0].headers['x-turnia-worker-key'],env.TURNIA_PUSH_WORKER_SECRET)
+  await db.exec((await db.query('select command from cron.job')).rows[0].command)
+  assert.equal((await db.query('select count(*)::int n from net.requests')).rows[0].n,2)
+  await db.exec("create or replace function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds integer)returns bigint language plpgsql as $$begin raise exception 'offline';end$$")
+  await change(userA,t.id,'cancelado')
+  assert.equal((await db.query('select estado from turnos where id=$1',[t.id])).rows[0].estado,'cancelado')
+  assert.equal((await db.query('select count(*)::int n from push_outbox')).rows[0].n,2)
+ }finally{await rm(dir,{recursive:true,force:true})}
 })
