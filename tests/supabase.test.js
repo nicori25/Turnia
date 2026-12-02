@@ -27,7 +27,7 @@ const change=(user,id,status)=>role('authenticated',user,'select turnia_v2_estad
 const agenda=async(user,date='2099-05-01')=>(await role('authenticated',user,'select * from turnia_v2_agenda($1::date,null)',[date])).rows
 before(async()=>{
  db=new PGlite({extensions:{btree_gist}})
- await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}');
+ await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}', email text);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;`)
  await db.exec(fixture)
@@ -249,4 +249,68 @@ test('physical deletion retains an owned notification and legacy bookings are ne
  await change(userA,guest.id,'confirmado')
  assert.equal((await notifications(customerA)).length,1)
  await assert.rejects(role('authenticated',customerB,'select * from notificaciones_cliente'),/permission denied/)
+})
+
+// La migración final cierra los contratos anteriores después de comprobar su compatibilidad.
+const registered=await readFile(new URL('../supabase/migrations/20261202_reservas_solo_clientes.sql',import.meta.url),'utf8')
+const profile=async(user)=>(await role('authenticated',user,'select turnia_v4_preparar_cliente(null) as account')).rows[0].account
+async function accountRequest(user,options={}){
+ const result=await role('authenticated',user,'select turnia_v4_reservar($1,$2,$3::date,$4::time,$5,$6) as receipt',
+ [proA,options.service??serviceA,options.date??'2099-05-01',options.time??'10:00',options.vip??false,options.token??token()])
+ return result.rows[0].receipt
+}
+test('registered-only migration preserves history and closes both previous reservation APIs',async()=>{
+ const legacy=await customerRequest(customerA)
+ await db.exec(registered);await db.exec(registered)
+ assert.equal((await db.query('select cliente_telefono from turnos where id=$1',[legacy.id])).rows[0].cliente_telefono,'1112345678')
+ assert.deepEqual((await db.query('select * from pg_policies order by policyname')).rows,policies)
+ await assert.rejects(request(),/permission denied/)
+ await assert.rejects(customerRequest(customerA),/permission denied/)
+ await assert.rejects(role('anon',null,'select turnia_v4_reservar($1,$2,$3::date,$4::time,false,$5)',[proA,serviceA,'2099-05-01','11:00',token()]),/permission denied/)
+ await assert.rejects(role('authenticated',null,'select turnia_v4_reservar($1,$2,$3::date,$4::time,false,$5)',[proA,serviceA,'2099-05-01','11:00',token()]),/Sesión requerida/)
+})
+test('new reservations use the account name and authoritative Auth email without a phone',async()=>{
+ await db.query('update auth.users set email=$1,raw_user_meta_data=$2 where id=$3',['client@example.invalid',{display_name:'Cliente registrado',email:'forged@example.invalid'},customerA])
+ const p=await profile(customerA)
+ assert.equal(p.nombre,'Cliente registrado');assert.equal(p.email,'client@example.invalid')
+ const t=await accountRequest(customerA)
+ assert.equal(t.cliente_nombre,p.nombre);assert.equal(t.cliente_email,p.email)
+ const row=(await db.query('select * from turnos where id=$1',[t.id])).rows[0]
+ assert.equal(row.cliente_telefono,null);assert.equal(row.usuario_cliente_id,customerA)
+ const client=(await db.query('select * from clientes where id=$1',[row.cliente_id])).rows[0]
+ assert.equal(client.email,p.email);assert.equal(client.telefono,null)
+ assert.deepEqual((await mine(customerA)).map(t=>t.id),[t.id]);assert.deepEqual(await mine(customerB),[])
+})
+test('account-only booking checks profile, idempotency, competing clients and valid dates',async()=>{
+ await assert.rejects(accountRequest(adminA),/cuenta de cliente/)
+ await profile(customerB);await assert.rejects(accountRequest(customerB),/cuenta de cliente/)
+ await profile(customerA)
+ await db.query('update auth.users set email=$1,raw_user_meta_data=$2 where id=$3',['other@example.invalid',{display_name:'Otro cliente'},customerB]);await profile(customerB)
+ const key=token(),t=await accountRequest(customerA,{token:key})
+ assert.equal((await accountRequest(customerA,{token:key})).id,t.id)
+ await assert.rejects(accountRequest(customerB,{token:key}),/ya utilizado/)
+ await assert.rejects(accountRequest(customerB),/ocupado/)
+ await assert.rejects(accountRequest(customerA,{date:'2000-01-01'}),/pasado/)
+ await assert.rejects(accountRequest(customerA,{time:'10:15'}),/Horario inválido/)
+ await assert.rejects(accountRequest(customerA,{service:serviceB}),/Servicio no disponible/)
+ const t2=await accountRequest(customerB,{time:'11:00'})
+ assert.deepEqual((await mine(customerB)).map(t=>t.id),[t2.id])
+})
+test('barber CRUD preserves registered identity and still sends owned change notifications',async()=>{
+ await profile(customerA);const t=await accountRequest(customerA)
+ await save(adminA,{id:t.id,time:'11:00',name:'Nombre alterado',phone:'not-a-phone',status:'confirmado'})
+ const row=(await db.query('select * from turnos where id=$1',[t.id])).rows[0]
+ assert.equal(row.cliente_nombre,t.cliente_nombre);assert.equal(row.cliente_email,t.cliente_email);assert.equal(row.cliente_telefono,null)
+ const notices=await notifications(customerA)
+ assert(notices.some(n=>n.tipo==='reprogramado'));assert(notices.some(n=>n.tipo==='aprobado'))
+ assert.deepEqual(await notifications(customerB),[])
+ await assert.rejects(save(adminB,{id:t.id,time:'12:30'}),/sin permiso/)
+ await remove(adminA,t.id);assert((await notifications(customerA)).some(n=>n.tipo==='eliminado'))
+})
+test('barber manual appointments retain phone CRUD after the account-only migration',async()=>{
+ const t=await save(adminA)
+ await save(adminA,{id:t.id,name:'Cliente presencial',phone:'1198765432'})
+ const row=(await db.query('select * from turnos where id=$1',[t.id])).rows[0]
+ assert.equal(row.cliente_telefono,'1198765432');assert.equal(row.cliente_nombre,'Cliente presencial');assert.equal(row.cliente_email,null)
+ await assert.rejects(save(adminA,{phone:'invalid'}),/Teléfono inválido/)
 })

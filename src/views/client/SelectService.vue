@@ -39,8 +39,8 @@ function goNext() {
 <template>
   <div class="screen screen--client">
     <div class="card">
-      <router-link class="back-link" :to="{ name: 'home' }">
-        <span aria-hidden="true">←</span> Volver al inicio
+      <router-link class="back-link" :to="{ name: 'my-appointments' }">
+        <span aria-hidden="true">←</span> Volver a mis turnos
       </router-link>
 
       <div class="step-indicator">

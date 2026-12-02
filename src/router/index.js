@@ -11,16 +11,19 @@ const routes = [
   {
     path: '/reservar',
     name: 'select-service',
+    meta: { requiresAuth: true, client: true },
     component: () => import('../views/client/SelectService.vue'),
   },
   {
     path: '/confirmar',
     name: 'confirm-data',
+    meta: { requiresAuth: true, client: true },
     component: () => import('../views/client/ConfirmData.vue'),
   },
   {
     path: '/confirmacion',
     name: 'confirmation',
+    meta: { requiresAuth: true, client: true },
     component: () => import('../views/client/Confirmation.vue'),
   },
   { path: '/cuenta/ingresar', name: 'client-login', component: () => import('../views/account/CustomerAccess.vue') },
@@ -78,7 +81,7 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth || to.name === 'reset-password' || recoveryRequested()) await initAuth()
   if ((authState.recovery || recoveryRequested()) && to.name !== 'reset-password') return { name: 'reset-password' }
   if (to.meta.requiresAuth && !authState.user) {
-    return { name: to.meta.client ? 'client-login' : 'admin-login' }
+    return { name: to.meta.client ? 'client-login' : 'admin-login', query: to.meta.client && to.name === 'select-service' ? { next: 'select-service' } : {} }
   }
   if (to.meta.requiresAuth && !to.meta.client && authState.mode === 'client') return { name: 'my-appointments' }
   if (to.meta.client && authState.user && authState.mode !== 'client') return { name: 'client-login' }

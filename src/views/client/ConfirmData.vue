@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { authState } from '../../store/auth'
 import { useRouter } from 'vue-router'
-import { booking, selectedService, submitBooking, totalPrice, validPhone, VIP_SURCHARGE } from '../../store/booking'
+import { booking, selectedService, submitBooking, totalPrice, VIP_SURCHARGE } from '../../store/booking'
 import { availability, isSlotAvailable, refreshAvailability } from '../../store/turnos'
 import { formatDate } from '../../utils/dates'
 import { useClock } from '../../composables/useClock'
@@ -20,7 +20,7 @@ if (!service || !available.value) {
 }
 
 function canContinue() {
-  return !saving.value && available.value && booking.name.trim().length > 1 && booking.name.trim().length <= 100 && validPhone(booking.phone.trim())
+  return !saving.value && available.value && authState.customer?.usuario_id === authState.user?.id && Boolean(authState.customer?.nombre && authState.customer?.email)
 }
 
 async function confirm() {
@@ -40,10 +40,10 @@ async function confirm() {
   <div class="screen screen--client" v-if="service">
     <div class="card">
       <router-link class="back-link" :to="{ name: 'select-service' }">← Cambiar fecha u horario</router-link>
-      <p v-if="!authState.user || authState.mode !== 'client'" class="form-notice">Para ver este turno y recibir avisos, <router-link :to="{ name: 'client-login', query: { next: 'confirm-data' } }">ingresá como cliente</router-link> antes de enviarlo. Si seguís sin cuenta, no se asociará a tu historial.</p>
+
       <div class="step-indicator">
         <span class="step-indicator__num">2</span>
-        <span class="step-indicator__label">de 3 — tus datos</span>
+        <span class="step-indicator__label">de 3 — revisá tu reserva</span>
       </div>
 
       <div class="summary">
@@ -61,15 +61,12 @@ async function confirm() {
         </div>
       </div>
 
-      <div class="field">
-        <label for="name">Nombre</label>
-        <input id="name" v-model="booking.name" type="text" maxlength="100" :disabled="saving" placeholder="Tu nombre" />
-      </div>
-
-      <div class="field">
-        <label for="phone">Teléfono</label>
-        <input id="phone" v-model="booking.phone" type="tel" maxlength="30" :disabled="saving" placeholder="11 1234 5678" />
-      </div>
+      <section class="account-summary" aria-label="Datos de tu cuenta">
+        <h2>Reservás con tu cuenta</h2>
+        <dl><dt>Nombre</dt><dd>{{ authState.customer?.nombre }}</dd><dt>Email</dt><dd>{{ authState.customer?.email }}</dd></dl>
+        <p>Los datos se toman de tu cuenta. El estado del turno y los avisos aparecerán en Mis turnos.</p>
+        <p v-if="!authState.customer?.email" class="form-error" role="alert">No pudimos cargar tu cuenta. Volvé a iniciar sesión.</p>
+      </section>
 
       <button class="btn btn--teal" :disabled="!canContinue()" @click="confirm">
         {{ saving ? 'Guardando…' : 'Solicitar turno' }}

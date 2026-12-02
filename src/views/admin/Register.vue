@@ -51,62 +51,43 @@ async function submit() {
 
 <template>
   <div class="screen screen--client admin-theme">
-    <div class="card">
-      <p class="login-eyebrow">Turnia · panel del barbero</p>
-      <h1 class="login-title">Creá tu cuenta</h1>
+    <div class="card account-card">
+      <p class="account-eyebrow">Turnia · panel del barbero</p>
+      <h1 >Creá tu cuenta</h1>
 
+      <form @submit.prevent="submit"><fieldset :disabled="loading">
       <div class="field">
         <label for="business">Nombre del local</label>
-        <input id="business" v-model="businessName" type="text" placeholder="Martín Barber Studio" />
+        <input id="business" v-model="businessName" type="text" minlength="2" maxlength="100" required placeholder="Martín Barber Studio" />
       </div>
 
       <div class="field">
         <label for="email">Email</label>
-        <input id="email" v-model="email" type="email" placeholder="martin@turnia.com" />
+        <input id="email" v-model="email" type="email" autocomplete="email" required placeholder="martin@turnia.com" />
       </div>
 
       <div class="field">
         <label for="password">Contraseña</label>
-        <input id="password" v-model="password" type="password" placeholder="Mínimo 6 caracteres" />
+        <input id="password" v-model="password" type="password" minlength="6" required autocomplete="new-password" placeholder="Mínimo 6 caracteres" />
       </div>
 
       <div class="field">
         <label for="confirm">Repetir contraseña</label>
-        <input id="confirm" v-model="confirmPassword" type="password" placeholder="••••••••" />
+        <input id="confirm" v-model="confirmPassword" type="password" minlength="6" required autocomplete="new-password" placeholder="••••••••" />
       </div>
 
-      <p v-if="error" class="form-error">{{ error }}</p>
-      <p v-if="notice" class="form-notice">{{ notice }}</p>
 
-      <button class="btn btn--coral" :disabled="!canContinue() || loading" @click="submit">
+      <button class="btn btn--teal" :disabled="!canContinue() || loading" type="submit">
         {{ loading ? 'Creando cuenta…' : 'Crear cuenta' }}
       </button>
 
-      <router-link class="back-link" :to="{ name: 'admin-login' }">
+      </fieldset></form>
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
+
+      <router-link class="account-back" :to="{ name: 'admin-login' }">
         Ya tengo cuenta — iniciar sesión
       </router-link>
     </div>
   </div>
 </template>
-
-<style scoped>
-.login-eyebrow {
-  font-size: 13px;
-  color: var(--color-coral);
-  margin-bottom: 6px;
-}
-
-.login-title {
-  font-size: 26px;
-  margin-bottom: 24px;
-}
-
-.back-link {
-  display: block;
-  text-align: center;
-  margin-top: 16px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-  text-decoration: none;
-}
-</style>

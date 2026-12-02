@@ -1,6 +1,5 @@
 // ---- Turnia design tokens -------------------------------------------
-// Two color-coded worlds: teal for the client booking flow, coral for
-// the barber's admin panel — matches the flow diagram from the project docs.
+// Paleta, tipografía y componentes compartidos por toda la aplicación.
 
 :root {
   --color-bg: #1c1b19;
@@ -11,8 +10,9 @@
 
   --color-teal: #2ea37f;
   --color-teal-dim: #16332b;
-  --color-coral: #d16a44;
-  --color-coral-dim: #3c2019;
+  --color-coral: var(--color-teal);
+  --color-danger: #f19b87;
+  --color-coral-dim: var(--color-teal-dim);
 
   --font-display: 'Barlow Condensed', sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
@@ -55,6 +55,12 @@ p {
 }
 
 button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
   font-family: var(--font-body);
   cursor: pointer;
 }
@@ -63,13 +69,18 @@ a {
   color: inherit;
 }
 
+.btn { text-decoration: none; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+h1 { font-size: 28px; }
+h2 { font-size: 22px; }
+
 // focus visibility, kept consistent across both worlds
 :focus-visible {
   outline: 2px solid var(--color-teal);
   outline-offset: 2px;
 }
 
-// the admin panel is coral-coded, so its focus ring follows suit
+// El panel utiliza el mismo foco que las pantallas de clientes.
 .admin-theme :focus-visible {
   outline-color: var(--color-coral);
 }
@@ -123,7 +134,7 @@ a {
   gap: 8px;
   width: 100%;
   padding: 14px 20px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   border: none;
   font-size: 15px;
   font-weight: 600;
@@ -141,7 +152,7 @@ a {
 
 .btn--coral {
   background: var(--color-coral);
-  color: #241109;
+  color: #0d1e18;
 }
 
 .btn--ghost {
@@ -185,7 +196,7 @@ a {
 
 .form-error {
   font-size: 13px;
-  color: var(--color-coral);
+  color: var(--color-danger);
   margin-bottom: 16px;
 }
 
@@ -239,10 +250,30 @@ a {
 .customer-actions a { text-decoration: none; }
 .customer-list { list-style: none; padding: 0; display: grid; gap: 14px; }
 .customer-list .card { max-width: none; display: grid; gap: 10px; overflow-wrap: anywhere; }
-.customer-nav { max-width: 900px; margin: auto; padding: 14px 20px; }
+.customer-nav { max-width: 720px; margin: auto; padding: 14px 20px; }
 .customer-nav nav { display: flex; flex-wrap: wrap; gap: 8px; }
 .customer-nav button, .customer-nav nav a { cursor: pointer; color: var(--color-text); background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 8px; padding: 10px 14px; min-height: 44px; font: inherit; text-decoration: none; }
 .customer-toast { padding: 12px; margin-top: 12px; background: var(--color-teal-dim); border-radius: 8px; }
 .notifications-panel { margin-top: 14px; padding: 18px; border: 1px solid var(--color-border); border-radius: 10px; }
 .notifications-panel ul { list-style: none; padding: 0; }
 .notifications-panel li { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
+
+.account-summary { padding: 18px; margin-bottom: 20px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); overflow-wrap: anywhere; }
+.account-summary h2 { margin-bottom: 12px; }
+.account-summary dl { display: grid; gap: 6px; margin: 0 0 14px; }
+.account-summary dt { font-size: 13px; color: var(--color-text-muted); }
+.account-summary dd { margin: 0 0 6px; }
+.account-email { margin-bottom: 20px; overflow-wrap: anywhere; }
+.field input, .field select { min-width: 0; width: 100%; }
+.turno-row__info { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .customer-actions { flex-direction: column; }
+  .customer-nav nav > * { flex: 1 1 auto; text-align: center; }
+  .card { padding: 24px 18px; }
+  .turno-row { gap: 8px; padding: 14px 10px; }
+}
+
+.account-eyebrow { font-size: 13px; color: var(--color-teal); }
+.account-back { font-size: 14px; }
+
+.customer-nav nav a.router-link-active { border-color: var(--color-teal); background: var(--color-teal-dim); }

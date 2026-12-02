@@ -22,7 +22,6 @@ export const prepareAccount = () => rpc('turnia_v2_preparar_cuenta')
 export const listBusinesses = () => rpc('turnia_v2_locales')
 export const listServices = (id) => rpc('turnia_v2_servicios', { p_profesional_id: id })
 export const listOccupied = (id, date, serviceId) => rpc('turnia_v2_ocupados', { p_profesional_id: id, p_fecha: date, p_servicio_id: serviceId || null })
-export const requestBooking = (data) => rpc('turnia_v2_solicitar', data)
 export const changeStatus = (id, status) => rpc('turnia_v2_estado', { p_id: id, p_estado: status })
 export const appointmentOptions = () => rpc('turnia_v2_opciones_turno')
 export const saveAppointment = (data) => rpc('turnia_v2_guardar_turno', data)
@@ -35,11 +34,12 @@ export const findAppointment = async (_owner, id) => {
 export function normalizeAppointment(row) {
   return { id: row.id, barberId: row.profesional_id, serviceId: row.servicio_id, date: row.fecha, time: row.hora.slice(0, 5),
     client: row.cliente_nombre, phone: row.cliente_telefono, service: row.servicio_nombre ?? row.servicios?.nombre ?? 'Servicio',
+    email: row.cliente_email ?? '', registeredCustomer: Boolean(row.usuario_cliente_id),
     status: row.estado, vip: row.vip, price: Number(row.precio_total) }
 }
 
-export const prepareCustomer = () => rpc('turnia_v3_preparar_cliente', { p_nombre: null })
-export const requestCustomerBooking = (data) => rpc('turnia_v3_solicitar_cliente', data)
+export const prepareCustomer = () => rpc('turnia_v4_preparar_cliente', { p_nombre: null })
+export const requestCustomerBooking = (data) => rpc('turnia_v4_reservar', data)
 export const myAppointments = () => rpc('turnia_v3_mis_turnos')
 export const myNotifications = () => rpc('turnia_v3_notificaciones')
 export const readNotification = (id) => rpc('turnia_v3_leer_notificacion', { p_id: id })

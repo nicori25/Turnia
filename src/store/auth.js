@@ -21,11 +21,14 @@ function setMode(mode, user) {
 export function recoveryRequested() {
   return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('auth') === 'recovery'
 }
-export const authState = reactive({ user: null, ready: false, error: '', mode: 'barber', recovery: false })
+export const authState = reactive({ user: null, customer: null, ready: false, error: '', mode: 'barber', recovery: false })
 async function ensureAccount() {
+  const owner = authState.user?.id
   try {
-    if (authState.mode === 'client') await prepareCustomer()
-    else await prepareAccount()
+    if (authState.mode === 'client') {
+      const profile = await prepareCustomer()
+      if (authState.user?.id === owner) authState.customer = profile
+    } else { authState.customer = null; await prepareAccount() }
     authState.error = ''
   } catch (e) { authState.error = e.message; e.accountSetup = true; throw e }
 }
@@ -36,6 +39,7 @@ export function initAuth() {
     try {
       const client = getSupabase()
       client.auth.onAuthStateChange((event, session) => {
+        if (authState.user?.id !== session?.user?.id) authState.customer = null
         authState.user = session?.user ?? null
         if (session) authState.mode = storedMode(session.user)
         if (event === 'PASSWORD_RECOVERY' || (recoveryRequested() && session)) authState.recovery = true
@@ -92,7 +96,7 @@ export async function changePassword(password) {
 export async function logout() {
   const { error } = await getSupabase().auth.signOut()
   if (error) throw error
-  authState.user = null; authState.recovery = false
+  authState.user = null; authState.customer = null; authState.recovery = false
   if (recoveryRequested()) {
     const url = new URL(window.location.href); url.searchParams.delete('auth')
     window.history.replaceState(window.history.state, '', url.href)

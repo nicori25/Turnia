@@ -30,55 +30,36 @@ async function submit() {
 
 <template>
   <div class="screen screen--client admin-theme">
-    <div class="card">
-      <p class="login-eyebrow">Turnia · panel del barbero</p>
-      <h1 class="login-title">Ingresá a tu agenda</h1>
+    <div class="card account-card">
+      <p class="account-eyebrow">Turnia · panel del barbero</p>
+      <h1 >Ingresá a tu agenda</h1>
 
+      <form @submit.prevent="submit"><fieldset :disabled="loading">
       <div class="field">
         <label for="email">Email</label>
-        <input id="email" v-model="email" type="email" placeholder="martin@turnia.com" />
+        <input id="email" v-model="email" type="email" autocomplete="email" required placeholder="martin@turnia.com" />
       </div>
 
       <div class="field">
         <label for="password">Contraseña</label>
-        <input id="password" v-model="password" type="password" placeholder="••••••••" />
+        <input id="password" v-model="password" type="password" minlength="6" required autocomplete="current-password" placeholder="••••••••" />
       </div>
 
-      <p v-if="error" class="form-error">{{ error }}</p>
 
-      <button class="btn btn--coral" :disabled="!canContinue() || loading" @click="submit">
+      <button class="btn btn--teal" :disabled="!canContinue() || loading" type="submit">
         {{ loading ? 'Ingresando…' : 'Entrar' }}
       </button>
 
-      <router-link class="back-link" :to="{ name: 'recover-password' }">Olvidé mi contraseña</router-link>
-      <router-link class="back-link" :to="{ name: 'admin-registro' }">
+      </fieldset></form>
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+
+      <router-link class="account-back" :to="{ name: 'recover-password' }">Olvidé mi contraseña</router-link>
+      <router-link class="account-back" :to="{ name: 'admin-registro' }">
         No tenés cuenta todavía — registrate
       </router-link>
-      <router-link class="back-link" :to="{ name: 'home' }">
-        Volver a la reserva de clientes
+      <router-link class="account-back" :to="{ name: 'home' }">
+        Volver al inicio
       </router-link>
     </div>
   </div>
 </template>
-
-<style scoped>
-.login-eyebrow {
-  font-size: 13px;
-  color: var(--color-coral);
-  margin-bottom: 6px;
-}
-
-.login-title {
-  font-size: 26px;
-  margin-bottom: 24px;
-}
-
-.back-link {
-  display: block;
-  text-align: center;
-  margin-top: 16px;
-  font-size: 13px;
-  color: var(--color-text-muted);
-  text-decoration: none;
-}
-</style>

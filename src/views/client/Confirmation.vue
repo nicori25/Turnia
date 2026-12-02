@@ -30,10 +30,11 @@ function backToHome() {
         {{ service.name }} el {{ formatDate(booking.date) }} a las {{ booking.time }}hs.
         <span v-if="booking.vip">Tenés prioridad VIP.</span>
       </p>
+      <p class="account-email">{{ booking.receipt?.cliente_email ?? authState.customer?.email }}</p>
       <p class="confirm-total">Total: ${{ Number(booking.receipt?.precio_total ?? totalPrice()).toLocaleString('es-AR') }}</p>
 
       <p class="confirm-note">
-        {{ booking.name }}, tu solicitud está pendiente de aceptación por el barbero.
+        {{ booking.receipt?.cliente_nombre ?? authState.customer?.nombre }}, tu solicitud está pendiente de aceptación por el barbero.
         La solicitud se guardó en la barbería. El horario queda retenido mientras el profesional revisa la solicitud.
       </p>
 

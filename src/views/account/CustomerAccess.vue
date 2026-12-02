@@ -18,7 +18,7 @@ async function submit() {
       ? await registerCustomer({ name: name.value, email: email.value, password: password.value })
       : await login({ email: email.value, password: password.value, asClient: true })
     if (!data.session) { notice.value = 'Revisá tu correo para confirmar la cuenta. Después iniciá sesión.'; return }
-    router.push({ name: route.query.next === 'confirm-data' ? 'confirm-data' : 'my-appointments' })
+    router.push({ name: ['confirm-data', 'select-service'].includes(route.query.next) ? route.query.next : 'my-appointments' })
   } catch (e) { error.value = e.accountSetup ? e.message : 'No pudimos completar el acceso. Revisá los datos o recuperá tu contraseña.' }
   finally { busy.value = false }
 }
@@ -26,7 +26,7 @@ async function submit() {
 <template>
   <main class="screen screen--client"><div class="card account-card">
     <router-link class="account-back" :to="{ name: 'home' }">← Inicio</router-link>
-    <p>Turnia · Cuenta de cliente</p><h1>{{ registration ? 'Creá tu cuenta' : 'Ingresá a tus turnos' }}</h1>
+    <p class="account-eyebrow">Turnia · Cuenta de cliente</p><h1>{{ registration ? 'Creá tu cuenta' : 'Ingresá a tus turnos' }}</h1>
     <p>Guardá tus reservas y recibí avisos de la barbería.</p>
     <form @submit.prevent="submit">
       <fieldset :disabled="busy">

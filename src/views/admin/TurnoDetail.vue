@@ -57,9 +57,11 @@ async function remove() {
         <span v-if="turno.vip" class="detail-vip">VIP</span>
       </p>
 
+      <p v-if="turno.email" class="account-email">Email: <a :href="'mailto:' + turno.email">{{ turno.email }}</a></p>
+      <p v-else-if="turno.phone" class="account-email">Teléfono: {{ turno.phone }}</p>
       <div class="detail-actions">
-        <router-link v-if="!saving" class="btn btn--coral detail-edit" :to="{ name: 'admin-turno-editar', params: { id: turno.id } }">Modificar turno</router-link>
-        <button class="btn btn--coral" :disabled="saving || !canConfirm" @click="update('confirmado')">Confirmar turno</button>
+        <router-link v-if="!saving" class="btn btn--teal detail-edit" :to="{ name: 'admin-turno-editar', params: { id: turno.id } }">Modificar turno</router-link>
+        <button class="btn btn--teal" :disabled="saving || !canConfirm" @click="update('confirmado')">Confirmar turno</button>
         <button class="btn btn--ghost" :disabled="saving || turno.status === 'cancelado'" @click="update('cancelado')">{{ turno.status === 'pendiente' ? 'Rechazar solicitud' : 'Cancelar turno' }}</button>
         <button class="btn btn--ghost detail-delete" :disabled="saving" @click="remove">Eliminar turno</button>
       </div>
@@ -81,7 +83,7 @@ async function remove() {
 .detail-time {
   font-family: var(--font-display);
   font-size: 20px;
-  color: var(--color-coral);
+  color: var(--color-teal);
   margin-bottom: 4px;
 }
 
@@ -98,8 +100,8 @@ async function remove() {
 .detail-vip {
   font-size: 11px;
   font-weight: 700;
-  color: var(--color-coral);
-  border: 1px solid var(--color-coral);
+  color: var(--color-teal);
+  border: 1px solid var(--color-teal);
   border-radius: 999px;
   padding: 2px 8px;
   margin-left: 6px;
@@ -112,5 +114,5 @@ async function remove() {
 }
 
 .detail-edit { text-decoration: none; }
-.detail-delete { color: var(--color-coral); border-color: var(--color-coral); }
+.detail-delete { color: var(--color-danger); border-color: var(--color-danger); }
 </style>

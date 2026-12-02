@@ -61,7 +61,7 @@ async function remove(turno) {
       </button>
     </header>
 
-    <router-link class="btn btn--coral panel__new" :to="{ name: 'admin-turno-nuevo', query: { date } }">+ Nuevo turno</router-link>
+    <router-link class="btn btn--teal panel__new" :to="{ name: 'admin-turno-nuevo', query: { date } }">+ Nuevo turno</router-link>
     <p class="panel__help">Creá turnos o usá Ver, Modificar y Eliminar en cada registro de la agenda.</p>
 
     <div class="field">
@@ -104,7 +104,7 @@ async function remove(turno) {
 <style scoped>
 .panel {
   min-height: 100vh;
-  max-width: 640px;
+  max-width: 720px;
   margin: 0 auto;
   padding: 28px 20px 48px;
 }
@@ -118,7 +118,7 @@ async function remove(turno) {
 
 .panel__eyebrow {
   font-size: 13px;
-  color: var(--color-coral);
+  color: var(--color-teal);
   margin-bottom: 4px;
 }
 
@@ -150,14 +150,14 @@ async function remove(turno) {
   min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--color-bg);
   color: var(--color-text);
   text-decoration: none;
   font: inherit;
   font-size: 13px;
 }
-.turno-actions button { color: var(--color-coral); }
+.turno-actions button { color: var(--color-danger); }
 .turno-actions button:disabled { opacity: 0.5; cursor: wait; }
 
 .panel__logout {
@@ -192,7 +192,7 @@ async function remove(turno) {
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
-  color: var(--color-coral);
+  color: var(--color-teal);
 }
 
 .turno-row__info {
@@ -207,8 +207,8 @@ async function remove(turno) {
 .turno-row__vip {
   font-size: 11px;
   font-weight: 700;
-  color: var(--color-coral);
-  border: 1px solid var(--color-coral);
+  color: var(--color-teal);
+  border: 1px solid var(--color-teal);
   border-radius: 999px;
   padding: 2px 8px;
 }
@@ -223,6 +223,6 @@ async function remove(turno) {
 }
 
 .turno-row__status[data-status='cancelado'] {
-  color: var(--color-coral);
+  color: var(--color-danger);
 }
 </style>

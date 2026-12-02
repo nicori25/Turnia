@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { businessDate, isBookableDate, isFutureSlot, isValidDate, formatDate } from '../src/utils/dates.js'
 import { availability, clearAvailability, isSlotAvailable } from '../src/store/turnos.js'
-import { validPhone } from '../src/store/booking.js'
+import { submitBooking, validPhone } from '../src/store/booking.js'
 import { normalizeAppointment, publicError } from '../src/services/turnia.js'
 const now=new Date('2030-06-15T12:00:00Z')
 test('business date uses Buenos Aires across UTC midnight',()=>{
@@ -43,4 +43,13 @@ test('recovery redirect preserves the Pages base and avoids a competing URL frag
  const url=new URL(authRedirect('https://nicori25.github.io','/Turnia/',true))
  assert.equal(url.pathname,'/Turnia/');assert.equal(url.searchParams.get('auth'),'recovery');assert.equal(url.hash,'')
  assert.equal(authRedirect('https://example.com','/'), 'https://example.com/')
+})
+
+import { authState } from '../src/store/auth.js'
+test('booking store refuses anonymous, barber and recovery sessions before sending a reservation',async()=>{
+ for(const [user,mode,recovery] of [[null,'client',false],[{id:'barber'},'barber',false],[{id:'client'},'client',true]]){
+  Object.assign(authState,{user,mode,recovery})
+  await assert.rejects(submitBooking(now),/cuenta de cliente/)
+ }
+ Object.assign(authState,{user:null,mode:'barber',recovery:false,customer:null})
 })
