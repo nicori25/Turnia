@@ -1,4 +1,4 @@
-name: Deploy App to GitHub Pages
+name: Check App web (Pages publishes main)
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  group: app-web-check
   cancel-in-progress: false
 
 jobs:
@@ -43,19 +43,7 @@ jobs:
           cp dist/+not-found.html dist/404.html
           touch dist/.nojekyll
           node scripts/check-web-export.cjs
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: App-web-build
           path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: deployment

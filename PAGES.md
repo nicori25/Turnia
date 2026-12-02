@@ -1,11 +1,9 @@
-# Publicar la rama App en GitHub Pages
+# Exportación web de App
 
-Esta rama usa Expo y necesita una exportación web. En GitHub → Settings → Pages → Build and deployment → Source, seleccionar **GitHub Actions**. Publicar la raíz de App con «Deploy from a branch» sirve código fuente, no la aplicación compilada.
+El sitio https://nicori25.github.io/Turnia/ publica exclusivamente la rama **main** (Vue).
 
-El workflow `.github/workflows/deploy-pages.yml` se ejecuta al actualizar `App`. También se puede abrir Actions → workflow de Pages → Run workflow → Branch: App. Compila con la ruta que informa Pages, comprueba los recursos JavaScript y las rutas directas, y publica únicamente `dist`.
+Esta rama App (Expo) conserva el workflow `Check App web (Pages publishes main)`: compila, comprueba las rutas y guarda el resultado como artefacto `App-web-build` en Actions. No publica en GitHub Pages ni solicita permisos de despliegue.
 
-La URL habitual es `https://nicori25.github.io/Turnia/`. No incluye el nombre de la rama. El repositorio tiene un solo sitio de Pages: si se despliega `main`, reemplaza la versión publicada de `App`, y viceversa.
+Para volver a publicar el sitio, usar Actions → Deploy main to GitHub Pages → Run workflow → Branch: main. En Settings → Pages → Source debe estar seleccionado GitHub Actions.
 
-`app.config.js` aplica `TURNIA_WEB_BASE_PATH` a Expo para que los recursos y enlaces respeten `/Turnia/`. No se deben subir los archivos fuente o `node_modules` como sitio estático. Las variables de Supabase se leen durante la exportación desde la configuración pública de Expo.
-
-La validación local consiste en exportar con `TURNIA_WEB_BASE_PATH=/Turnia`, comprobar que cada JavaScript del HTML exista dentro de `dist`, y probar la exportación en Chromium bajo esa subruta. Esto verifica la compilación; el ajuste de Source se realiza en GitHub y no cambia al hacer push.
+`app.config.js` conserva el soporte de la subruta de exportación de Expo. El cambio de hosting no modifica las pantallas ni los datos de App.
