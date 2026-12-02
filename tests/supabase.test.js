@@ -2,6 +2,7 @@ import test,{before,beforeEach,after} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile,mkdtemp,mkdir,rm,stat} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
+import {createECDH} from 'node:crypto'
 import {join} from 'node:path'
 import {preparePushSetup} from '../scripts/setup-web-push.mjs'
 import {PGlite} from '@electric-sql/pglite'
@@ -455,6 +456,8 @@ test('private setup files activate an idempotent webhook and cron without sendin
   const stdout=JSON.stringify(output)
   const env=Object.fromEntries((await readFile(join(dir,'.turnia-push-secrets.env'),'utf8')).trim().split('\n').map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]))
   assert(!stdout.includes(env.TURNIA_VAPID_PRIVATE_KEY));assert(!stdout.includes(env.TURNIA_PUSH_WORKER_SECRET))
+  const keyBytes=Buffer.from(env.TURNIA_VAPID_PRIVATE_KEY,'base64url');assert.equal(keyBytes.length,32)
+  const checkKey=createECDH('prime256v1');checkKey.setPrivateKey(keyBytes);assert.equal(checkKey.getPublicKey().toString('base64url'),env.TURNIA_VAPID_PUBLIC_KEY)
   assert.equal((await stat(join(dir,'.turnia-push-secrets.env'))).mode&0o777,0o600)
   const generated=await readFile(join(dir,'supabase/push-activation.local.sql'),'utf8')
   assert(!generated.includes(env.TURNIA_VAPID_PRIVATE_KEY))

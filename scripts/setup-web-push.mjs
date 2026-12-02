@@ -12,7 +12,9 @@ if (!app.pathname.endsWith('/')) app.pathname+='/'
 const envPath=resolve(directory,'.turnia-push-secrets.env'),sqlPath=resolve(directory,'supabase/push-activation.local.sql')
 if (existsSync(envPath)||existsSync(sqlPath)) throw new Error('Ya existen archivos de configuración locales. Reutilizalos; no rotes las claves de dispositivos activos.')
 const curve=createECDH('prime256v1');curve.generateKeys()
-const publicKey=curve.getPublicKey().toString('base64url'),privateKey=curve.getPrivateKey().toString('base64url'),workerKey=randomBytes(32).toString('base64url')
+const privateBytes=Buffer.alloc(32),rawPrivate=curve.getPrivateKey()
+rawPrivate.copy(privateBytes,32-rawPrivate.length)
+const publicKey=curve.getPublicKey().toString('base64url'),privateKey=privateBytes.toString('base64url'),workerKey=randomBytes(32).toString('base64url')
 const env=`TURNIA_VAPID_PUBLIC_KEY=${publicKey}\nTURNIA_VAPID_PRIVATE_KEY=${privateKey}\nTURNIA_VAPID_SUBJECT=${subject}\nTURNIA_PUSH_WORKER_SECRET=${workerKey}\nTURNIA_PUBLIC_APP_URL=${app.href}\n`
 const quote=(s)=>"'"+s.replaceAll("'","''")+"'"
 const endpoint=new URL('functions/v1/push-worker',project).href
