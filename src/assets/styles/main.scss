@@ -289,3 +289,7 @@ h2 { font-size: 22px; }
 .btn--danger { color: var(--color-danger); }
 .customer-nav { padding-top: max(14px,env(safe-area-inset-top)); }
 .notifications-panel > button { margin: 10px 8px 10px 0; }
+
+.resend-confirmation { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.resend-confirmation h2 { font-size: 20px; }
+.resend-confirmation p { font-size: 14px; }

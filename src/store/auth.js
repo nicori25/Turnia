@@ -59,7 +59,8 @@ export function initAuth() {
 export async function register({ email, password, businessName }) {
   await disablePush()
   const { data, error } = await getSupabase().auth.signUp({ email: email.trim(), password,
-    options: { data: { business_name: businessName.trim() } } })
+    options: { data: { business_name: businessName.trim() },
+      emailRedirectTo: authRedirect(window.location.origin, import.meta.env.BASE_URL) } })
   if (error) throw error
   setMode('barber', data.user)
   authState.user = data.session?.user ?? null
@@ -106,4 +107,11 @@ export async function logout() {
     const url = new URL(window.location.href); url.searchParams.delete('auth')
     window.history.replaceState(window.history.state, '', url.href)
   }
+}
+
+export async function resendConfirmation(email) {
+  const { error } = await getSupabase().auth.resend({ type: 'signup', email: email.trim(),
+    options: { emailRedirectTo: authRedirect(window.location.origin, import.meta.env.BASE_URL) },
+  })
+  if (error) throw error
 }

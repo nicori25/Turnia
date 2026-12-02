@@ -1,15 +1,18 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ResendConfirmation from '../../components/ResendConfirmation.vue'
+import { authErrorMessage, confirmationError } from '../../utils/authErrors'
 import { login, registerCustomer } from '../../store/auth'
 const props = defineProps({ registration: Boolean })
 const route = useRoute(), router = useRouter()
 const name = ref(''), email = ref(''), password = ref(''), repeat = ref('')
+const needsConfirmation = ref(false)
 const busy = ref(false), error = ref(''), notice = ref('')
-watch(() => props.registration, () => { error.value = ''; notice.value = ''; password.value = ''; repeat.value = '' })
+watch(() => props.registration, () => { error.value = ''; notice.value = ''; needsConfirmation.value = false; password.value = ''; repeat.value = '' })
 async function submit() {
   if (busy.value) return
-  error.value = ''; notice.value = ''
+  error.value = ''; notice.value = ''; needsConfirmation.value = false
   if (props.registration && (name.value.trim().length < 2 || name.value.trim().length > 100)) { error.value = 'Completá tu nombre.'; return }
   if (password.value.length < 6 || (props.registration && password.value !== repeat.value)) { error.value = 'Revisá la contraseña y su confirmación (mínimo 6 caracteres).'; return }
   busy.value = true
@@ -17,9 +20,9 @@ async function submit() {
     const data = props.registration
       ? await registerCustomer({ name: name.value, email: email.value, password: password.value })
       : await login({ email: email.value, password: password.value, asClient: true })
-    if (!data.session) { notice.value = 'Revisá tu correo para confirmar la cuenta. Después iniciá sesión.'; return }
+    if (!data.session) { needsConfirmation.value = true; notice.value = 'Revisá tu correo para confirmar la cuenta. Si ya la confirmaste, iniciá sesión.'; return }
     router.push({ name: ['confirm-data', 'select-service'].includes(route.query.next) ? route.query.next : 'my-appointments' })
-  } catch (e) { error.value = e.accountSetup ? e.message : 'No pudimos completar el acceso. Revisá los datos o recuperá tu contraseña.' }
+  } catch (e) { needsConfirmation.value = confirmationError(e); error.value = authErrorMessage(e,'No pudimos completar el acceso. Revisá los datos o recuperá tu contraseña.') }
   finally { busy.value = false }
 }
 </script>
@@ -38,6 +41,7 @@ async function submit() {
       </fieldset>
     </form>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
+    <ResendConfirmation v-if="needsConfirmation" :email="email" />
     <router-link class="account-back" :to="{ name: registration ? 'client-login' : 'client-register', query: { next: route.query.next } }">{{ registration ? 'Ya tengo cuenta' : 'Crear una cuenta de cliente' }}</router-link>
     <router-link class="account-back" :to="{ name: 'recover-password' }">Olvidé mi contraseña</router-link>
   </div></main>

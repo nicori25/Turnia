@@ -1,12 +1,15 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ResendConfirmation from '../../components/ResendConfirmation.vue'
+import { authErrorMessage, confirmationError } from '../../utils/authErrors'
 import { login } from '../../store/auth'
 
 const router = useRouter()
 const email = ref('')
 const password = ref('')
 const error = ref('')
+const needsConfirmation = ref(false)
 const loading = ref(false)
 
 function canContinue() {
@@ -16,12 +19,13 @@ function canContinue() {
 async function submit() {
   if (!canContinue() || loading.value) return
   loading.value = true
-  error.value = ''
+  error.value = ''; needsConfirmation.value = false
   try {
     await login({ email: email.value, password: password.value })
     router.push({ name: 'admin-panel' })
   } catch (e) {
-    error.value = e.accountSetup ? e.message : 'Email o contraseña incorrectos.'
+    needsConfirmation.value = confirmationError(e)
+    error.value = authErrorMessage(e,'Email o contraseña incorrectos.')
   } finally {
     loading.value = false
   }
@@ -53,6 +57,7 @@ async function submit() {
       </fieldset></form>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
+      <ResendConfirmation v-if="needsConfirmation" :email="email" />
       <router-link class="account-back" :to="{ name: 'recover-password' }">Olvidé mi contraseña</router-link>
       <router-link class="account-back" :to="{ name: 'admin-registro' }">
         No tenés cuenta todavía — registrate

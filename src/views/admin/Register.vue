@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ResendConfirmation from '../../components/ResendConfirmation.vue'
+import { authErrorMessage, confirmationError } from '../../utils/authErrors'
 import { register } from '../../store/auth'
 
 const router = useRouter()
@@ -10,6 +12,7 @@ const password = ref('')
 const confirmPassword = ref('')
 const error = ref('')
 const notice = ref('')
+const needsConfirmation = ref(false)
 const loading = ref(false)
 
 function canContinue() {
@@ -25,7 +28,7 @@ async function submit() {
   if (!canContinue() || loading.value) return
   loading.value = true
   error.value = ''
-  notice.value = ''
+  notice.value = ''; needsConfirmation.value = false
   try {
     const data = await register({
       email: email.value,
@@ -35,14 +38,14 @@ async function submit() {
     if (!data.session) {
       // Con la confirmación por email activada, Supabase no abre sesión
       // hasta que el usuario confirma el link que le llega al mail.
-      notice.value = 'Te mandamos un mail para confirmar tu cuenta. Confirmalo y después iniciá sesión para activar tu local.'
+      needsConfirmation.value = true
+      notice.value = 'Revisá tu correo para confirmar tu cuenta. Si ya la confirmaste, iniciá sesión para activar tu local.'
       return
     }
     router.push({ name: 'admin-panel' })
   } catch (e) {
-    error.value = e.accountSetup ? e.message : e.message?.includes('already registered')
-      ? 'Ese email ya tiene una cuenta.'
-      : 'No pudimos crear la cuenta, probá de nuevo.'
+    needsConfirmation.value = confirmationError(e)
+    error.value = authErrorMessage(e,'No pudimos crear la cuenta. Revisá los datos y volvé a intentar.')
   } finally {
     loading.value = false
   }
@@ -85,6 +88,7 @@ async function submit() {
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
 
+      <ResendConfirmation v-if="needsConfirmation" :email="email" />
       <router-link class="account-back" :to="{ name: 'admin-login' }">
         Ya tengo cuenta — iniciar sesión
       </router-link>

@@ -53,3 +53,17 @@ test('booking store refuses anonymous, barber and recovery sessions before sendi
  }
  Object.assign(authState,{user:null,mode:'barber',recovery:false,customer:null})
 })
+
+import { authErrorMessage, confirmationError } from '../src/utils/authErrors.js'
+test('email delivery errors distinguish confirmation, quotas and mailer failures without leaking raw details',()=>{
+ assert(confirmationError({code:'email_not_confirmed'}))
+ assert(confirmationError({message:'Email not confirmed'}))
+ assert.match(authErrorMessage({message:'Email not confirmed'}),/Confirmá tu email/)
+ assert.match(authErrorMessage({code:'email_not_confirmed'}),/Confirmá tu email/)
+ assert.match(authErrorMessage({code:'email_address_not_authorized'}),/no permite enviar/)
+ assert.match(authErrorMessage({code:'over_email_send_rate_limit'}),/límite de envío/)
+ const mailer=authErrorMessage({message:'Error sending confirmation email: SMTP private-credential'})
+ assert.match(mailer,/servicio de correo/);assert(!mailer.includes('private-credential'))
+ assert.equal(authErrorMessage({message:'unrecognized private detail'},'Acceso incorrecto'),'Acceso incorrecto')
+ assert.equal(confirmationError({code:'invalid_credentials'}),false)
+})
