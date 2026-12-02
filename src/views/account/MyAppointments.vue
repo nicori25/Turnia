@@ -4,6 +4,7 @@ import { authState } from '../../store/auth'
 import { changeMyAppointment, customerSlots, myAppointments } from '../../services/turnia'
 import { businessDate, formatDate, isFutureSlot, isBookableDate } from '../../utils/dates'
 import { useClock } from '../../composables/useClock'
+import AppIcon from '../../components/AppIcon.vue'
 import InstallApp from '../../components/InstallApp.vue'
 const records = ref([]), loading = ref(false), error = ref(''), notice = ref(''), busy = ref(false)
 const editing = ref(null), date = ref(''), time = ref(''), slots = ref([]), slotsLoading = ref(false), slotsError = ref('')
@@ -55,14 +56,15 @@ const label = (status) => ({ pendiente: 'Pendiente de aceptación', confirmado: 
 </script>
 <template>
   <main class="customer-dashboard">
-    <h1>Mis turnos</h1><p>Revisá tus reservas. Podés cancelar o solicitar una reprogramación hasta antes del horario del turno. Las reprogramaciones requieren aprobación de la barbería.</p>
-    <InstallApp />
-    <div class="customer-actions"><router-link class="btn btn--teal" :to="{ name: 'select-service' }">Reservar un turno</router-link><button class="btn btn--ghost" :disabled="loading || busy" @click="refresh">Actualizar</button></div>
+    <header class="page-header"><div><p class="account-eyebrow">Tu cuenta, en un lugar</p><h1>Mis turnos</h1><p class="page-intro">Revisá tus reservas y organizá tu próxima visita.</p></div><router-link class="btn btn--teal" :to="{ name: 'select-service' }"><AppIcon name="plus" />Reservar un turno</router-link></header>
+    <div class="dashboard-toolbar"><p>Podés cancelar o pedir un cambio antes del horario del turno.</p><button class="btn btn--ghost btn--compact" :disabled="loading || busy" @click="refresh"><AppIcon name="refresh" />Actualizar</button></div>
     <p v-if="loading" role="status">Actualizando turnos…</p><p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-notice" role="status">{{ notice }}</p>
-    <p v-if="!loading && !error && !records.length" role="status">Todavía no tenés turnos asociados a esta cuenta. Las reservas hechas sin sesión no se vinculan automáticamente.</p>
-    <ul class="customer-list"><li v-for="t in records" :key="t.id" class="card">
-      <h2>{{ t.servicio_nombre }}</h2><p>{{ t.local }} · {{ t.profesional }}</p><p>{{ formatDate(t.fecha) }} · {{ t.hora.slice(0,5) }} h</p><strong>{{ label(t.estado) }}</strong><p>Total: ${{ Number(t.precio_total).toLocaleString('es-AR') }} <span v-if="t.vip">· VIP</span></p><small>Referencia: {{ t.id }}</small>
-      <div v-if="manageable(t)" class="appointment-actions"><button class="btn btn--ghost" :disabled="busy" @click="edit(t)">Reprogramar turno</button><button class="btn btn--ghost btn--danger" :disabled="busy" @click="change(t,'cancelar')">Cancelar turno</button></div>
+    <div v-if="!loading && !error && !records.length" class="empty-state" role="status"><AppIcon name="calendar" /><h2>Todavía no tenés turnos</h2><p>Tu próxima reserva aparecerá aquí. Las reservas hechas sin sesión no se vinculan automáticamente.</p></div>
+    <ul class="customer-list"><li v-for="t in records" :key="t.id" class="card appointment-card">
+      <div class="appointment-card__header"><div class="appointment-date"><AppIcon name="calendar" /><time :datetime="`${t.fecha}T${t.hora}`"><span>{{ formatDate(t.fecha) }}</span><strong>{{ t.hora.slice(0,5) }} h</strong></time></div><span class="status-badge" :data-status="t.estado">{{ label(t.estado) }}</span></div>
+      <div class="appointment-card__body"><div><h2>{{ t.servicio_nombre }}</h2><p>{{ t.local }}</p><p class="appointment-professional">{{ t.profesional }} <span v-if="t.vip" class="vip-badge">VIP</span></p></div><div class="appointment-price"><small>Total</small><strong>${{ Number(t.precio_total).toLocaleString('es-AR') }}</strong></div></div>
+      <div v-if="manageable(t)" class="appointment-actions"><button class="btn btn--ghost" aria-label="Reprogramar turno" :disabled="busy" @click="edit(t)"><AppIcon name="calendar" />Reprogramar</button><button class="btn btn--ghost btn--danger" aria-label="Cancelar turno" :disabled="busy" @click="change(t,'cancelar')"><AppIcon name="close" />Cancelar</button></div>
+      <details class="appointment-reference"><summary>Referencia del turno</summary><code>{{ t.id }}</code></details>
       <form v-if="editing?.id === t.id" class="reschedule-form" aria-label="Reprogramar turno" @submit.prevent="change(t,'reprogramar')">
         <h3>Elegí el nuevo horario</h3>
         <fieldset :disabled="busy"><div class="field"><label :for="'new-date-'+t.id">Nueva fecha</label><input :id="'new-date-'+t.id" v-model="date" type="date" :min="businessDate(now)" required /></div>
@@ -72,5 +74,6 @@ const label = (status) => ({ pendiente: 'Pendiente de aceptación', confirmado: 
         <div class="appointment-actions"><button class="btn btn--teal" :disabled="busy || slotsLoading || !time">{{ busy ? 'Guardando…' : 'Solicitar reprogramación' }}</button><button type="button" class="btn btn--ghost" :disabled="busy" @click="closeEdit">Volver sin cambios</button></div></fieldset>
       </form>
     </li></ul>
+    <InstallApp />
   </main>
 </template>

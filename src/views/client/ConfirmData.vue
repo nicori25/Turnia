@@ -38,7 +38,7 @@ async function confirm() {
 
 <template>
   <div class="screen screen--client" v-if="service">
-    <div class="card">
+    <div class="card confirm-card">
       <router-link class="back-link" :to="{ name: 'select-service' }">← Cambiar fecha u horario</router-link>
 
       <div class="step-indicator">
@@ -46,7 +46,7 @@ async function confirm() {
         <span class="step-indicator__label">de 3 — revisá tu reserva</span>
       </div>
 
-      <div class="summary">
+      <div class="confirmation-layout"><div class="summary">
         <div class="summary__row">
           <span>{{ service.name }} · {{ formatDate(booking.date) }} · {{ booking.time }}hs</span>
           <span>${{ service.price.toLocaleString('es-AR') }}</span>
@@ -66,7 +66,7 @@ async function confirm() {
         <dl><dt>Nombre</dt><dd>{{ authState.customer?.nombre }}</dd><dt>Email</dt><dd>{{ authState.customer?.email }}</dd></dl>
         <p>Los datos se toman de tu cuenta. El estado del turno y los avisos aparecerán en Mis turnos.</p>
         <p v-if="!authState.customer?.email" class="form-error" role="alert">No pudimos cargar tu cuenta. Volvé a iniciar sesión.</p>
-      </section>
+      </section></div>
 
       <button class="btn btn--teal" :disabled="!canContinue()" @click="confirm">
         {{ saving ? 'Guardando…' : 'Solicitar turno' }}
@@ -91,7 +91,7 @@ async function confirm() {
   border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 14px 16px;
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
 
 .summary__row {

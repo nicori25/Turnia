@@ -38,7 +38,7 @@ function goNext() {
 
 <template>
   <div class="screen screen--client">
-    <div class="card">
+    <div class="card booking-card">
       <router-link class="back-link" :to="{ name: 'my-appointments' }">
         <span aria-hidden="true">←</span> Volver a mis turnos
       </router-link>
@@ -54,6 +54,7 @@ function goNext() {
         <button type="button" class="btn btn--ghost" @click="loadBusinesses">Reintentar</button>
       </div>
       <p v-if="catalog.loaded && !businesses.length && !catalog.loading" role="status">Todavía no hay profesionales activos.</p>
+      <div class="booking-layout"><section class="booking-services" aria-label="Elegir servicio">
       <div v-if="businesses.length" class="field">
         <label for="business">Barbería y profesional</label>
         <select id="business" :value="booking.barberId || ''" @change="selectBusiness($event.target.value)">
@@ -81,6 +82,7 @@ function goNext() {
         </button>
       </div>
 
+      </section><section class="booking-schedule" aria-label="Elegir fecha y horario">
       <div class="field">
         <label for="booking-date">Elegí la fecha</label>
         <input id="booking-date" v-model="booking.date" type="date" :min="today" required
@@ -111,7 +113,8 @@ function goNext() {
         </button>
       </div>
 
-      <label class="vip-toggle">
+      </section></div>
+      <div class="booking-footer"><label class="vip-toggle">
         <input type="checkbox" v-model="booking.vip" />
         <span>
           Quiero prioridad (VIP) — salteo la fila por
@@ -121,7 +124,7 @@ function goNext() {
 
       <button class="btn btn--teal" :disabled="!canContinue()" @click="goNext">
         Continuar
-      </button>
+      </button></div>
     </div>
   </div>
 </template>

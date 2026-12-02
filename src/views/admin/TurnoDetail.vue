@@ -60,9 +60,9 @@ async function remove() {
       <p v-if="turno.email" class="account-email">Email: <a :href="'mailto:' + turno.email">{{ turno.email }}</a></p>
       <p v-else-if="turno.phone" class="account-email">Teléfono: {{ turno.phone }}</p>
       <div class="detail-actions">
-        <router-link v-if="!saving" class="btn btn--teal detail-edit" :to="{ name: 'admin-turno-editar', params: { id: turno.id } }">Modificar turno</router-link>
         <button class="btn btn--teal" :disabled="saving || !canConfirm" @click="update('confirmado')">Confirmar turno</button>
-        <button class="btn btn--ghost" :disabled="saving || turno.status === 'cancelado'" @click="update('cancelado')">{{ turno.status === 'pendiente' ? 'Rechazar solicitud' : 'Cancelar turno' }}</button>
+        <router-link v-if="!saving" class="btn btn--ghost detail-edit" :to="{ name: 'admin-turno-editar', params: { id: turno.id } }">Modificar turno</router-link>
+        <button class="btn btn--ghost btn--danger" :disabled="saving || turno.status === 'cancelado'" @click="update('cancelado')">{{ turno.status === 'pendiente' ? 'Rechazar solicitud' : 'Cancelar turno' }}</button>
         <button class="btn btn--ghost detail-delete" :disabled="saving" @click="remove">Eliminar turno</button>
       </div>
       <p v-if="turno.status === 'pendiente' && !canConfirm" class="form-error" role="status">La fecha o el horario ya pasaron.</p>
@@ -108,11 +108,12 @@ async function remove() {
 }
 
 .detail-actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 10px;
 }
 
 .detail-edit { text-decoration: none; }
 .detail-delete { color: var(--color-danger); border-color: var(--color-danger); }
+@media (max-width: 480px) { .detail-actions { grid-template-columns: 1fr; } }
 </style>

@@ -80,13 +80,13 @@ async function save() {
 
 <template>
   <div class="screen screen--client admin-theme">
-    <div class="card">
+    <div class="card card--wide">
       <router-link class="back" :to="{ name: 'admin-panel', query: { date: form.date } }">← Volver a la agenda</router-link>
       <h1>{{ editing ? 'Modificar turno' : 'Nuevo turno' }}</h1>
       <p v-if="loading" role="status">Cargando formulario…</p>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <button v-if="!loading && (!options.profesionales.length || (editing && !initial))" type="button" class="btn btn--ghost" @click="load">Reintentar carga</button>
-      <form v-if="!loading && options.profesionales.length && (!editing || initial)" novalidate @submit.prevent="save">
+      <form class="appointment-form" v-if="!loading && options.profesionales.length && (!editing || initial)" novalidate @submit.prevent="save">
         <fieldset :disabled="saving">
           <div class="field"><label for="professional">Profesional</label><select id="professional" v-model="form.professional" required><option v-for="p in options.profesionales" :key="p.id" :value="p.id">{{ p.nombre }}</option></select></div>
           <div class="field"><label for="service">Servicio</label><select id="service" v-model="form.service" required><option value="">Elegí un servicio</option><option v-for="s in services" :key="s.id" :value="s.id">{{ s.nombre }} · {{ s.duracion_min }} min</option></select></div>

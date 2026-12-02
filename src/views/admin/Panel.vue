@@ -1,4 +1,5 @@
 <script setup>
+import AppIcon from '../../components/AppIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { loadAgenda, turnos } from '../../store/turnos'
@@ -56,19 +57,10 @@ async function remove(turno) {
         <p class="panel__eyebrow">{{ businessName }}</p>
         <h1 class="panel__title">Agenda de turnos</h1>
       </div>
-      <button class="btn btn--ghost panel__logout" type="button" @click="salir">
-        Salir
-      </button>
+      <div class="panel__header-actions"><router-link class="btn btn--teal" :to="{ name: 'admin-turno-nuevo', query: { date } }"><AppIcon name="plus" />Nuevo turno</router-link><button class="btn btn--ghost panel__logout" type="button" @click="salir"><AppIcon name="logout" />Salir</button></div>
     </header>
-
-    <router-link class="btn btn--teal panel__new" :to="{ name: 'admin-turno-nuevo', query: { date } }">+ Nuevo turno</router-link>
-    <p class="panel__help">Creá turnos o usá Ver, Modificar y Eliminar en cada registro de la agenda.</p>
-
-    <div class="field">
-      <label for="agenda-date">Fecha de la agenda</label>
-      <input id="agenda-date" v-model="date" type="date" />
-    </div>
-    <p class="panel__date">{{ formatDate(date) }}</p>
+    <p class="panel__help">Administrá las reservas y los cambios de tus clientes.</p>
+    <div class="panel__toolbar"><div class="field"><label for="agenda-date">Fecha de la agenda</label><input id="agenda-date" v-model="date" type="date" /></div><div><p class="panel__date">{{ formatDate(date) }}</p><p class="panel__count">{{ dailyTurnos.length }} {{ dailyTurnos.length === 1 ? 'turno' : 'turnos' }} en la agenda</p></div></div>
     <p v-if="loading" role="status">Cargando agenda…</p>
     <div v-if="error" class="form-error" role="alert">{{ error }} <button type="button" @click="refresh">Reintentar</button></div>
     <p v-if="!loading && !error && !dailyTurnos.length" role="status">No hay turnos para esta fecha.</p>
@@ -82,10 +74,9 @@ async function remove(turno) {
           <span class="turno-row__time">{{ turno.time }}</span>
           <span class="turno-row__info">
             <strong>{{ turno.client }}</strong>
-            <small>{{ turno.service }}</small>
+            <small>{{ turno.service }} <span v-if="turno.vip" class="turno-row__vip">VIP</span></small>
           </span>
-          <span v-if="turno.vip" class="turno-row__vip">VIP</span>
-          <span class="turno-row__status" :data-status="turno.status">
+          <span class="turno-row__status status-badge" :data-status="turno.status">
             {{ statusLabel(turno.status) }}
           </span>
         </button>
@@ -103,10 +94,11 @@ async function remove(turno) {
 
 <style scoped>
 .panel {
-  min-height: 100vh;
-  max-width: 720px;
+  min-height: 0;
+  width: 100%;
+  max-width: var(--content-width);
   margin: 0 auto;
-  padding: 28px 20px 48px;
+  padding: var(--page-padding) var(--page-gutter) 48px;
 }
 
 .panel__header {
@@ -127,7 +119,7 @@ async function remove(turno) {
 }
 
 .panel__date {
-  margin-bottom: 16px;
+  margin-bottom: 4px;
 }
 
 .panel__new {
@@ -177,7 +169,7 @@ async function remove(turno) {
 .turno-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 52px 1fr auto auto;
+  grid-template-columns: 56px minmax(0,1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
@@ -224,5 +216,24 @@ async function remove(turno) {
 
 .turno-row__status[data-status='cancelado'] {
   color: var(--color-danger);
+}
+.panel__header-actions { display: flex; gap: 10px; align-items: center; }
+.panel__header-actions .btn { width: auto; white-space: nowrap; }
+.panel__toolbar { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; padding: 20px; margin: 20px 0 24px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg-elevated); }
+.panel__toolbar .field { max-width: 260px; flex: 1 1 180px; margin: 0; }
+.panel__count { font-size: 13px; }
+.turno-item + .turno-item { margin-top: 2px; }
+.turno-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.turno-actions a:hover { border-color: var(--color-teal); background: var(--color-teal-dim); }
+.turno-actions button:hover { border-color: var(--color-danger); }
+.turno-row__vip { display: inline-block; margin-left: 4px; }
+@media (max-width: 600px) {
+  .panel__header { flex-direction: column; gap: 20px; }
+  .panel__header-actions { width: 100%; }
+  .panel__header-actions .btn:first-child { flex: 1; }
+  .panel__toolbar { gap: 14px; padding: 16px; }
+  .panel__toolbar .field { max-width: none; }
+  .turno-row { gap: 10px; padding: 16px 12px; grid-template-columns: 44px minmax(0,1fr) auto; }
+  .turno-row__status { max-width: 104px; }
 }
 </style>

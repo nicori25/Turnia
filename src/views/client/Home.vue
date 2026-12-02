@@ -6,9 +6,9 @@ import { authState } from '../../store/auth'
 <template>
   <div class="screen screen--client">
     <div class="card home-card">
-      <p class="home-card__eyebrow">Reservas para barberías</p>
+      <div class="home-card__intro"><p class="home-card__eyebrow">Reservas para barberías</p>
       <h1 class="home-card__title">Turnia</h1>
-      <p class="home-card__tagline">Ingresá con tu cuenta para reservar y seguir tus turnos.</p>
+      <p class="home-card__tagline">Ingresá con tu cuenta para reservar y seguir tus turnos.</p></div>
 
       <div class="home-card__actions">
         <router-link class="btn btn--teal" :to="{ name: authState.user && authState.mode === 'client' ? 'my-appointments' : 'client-login' }">{{ authState.user && authState.mode === 'client' ? 'Mi cuenta · Mis turnos' : 'Ingresar como cliente' }}</router-link>
@@ -25,7 +25,7 @@ import { authState } from '../../store/auth'
 <style scoped>
 .home-card {
   text-align: center;
-  padding: 40px 28px;
+  padding: clamp(24px,5vw,48px);
 }
 
 .home-card__eyebrow {
@@ -35,7 +35,7 @@ import { authState } from '../../store/auth'
 }
 
 .home-card__title {
-  font-size: 56px;
+  font-size: clamp(56px,7vw,88px);
   color: var(--color-teal);
   line-height: 1;
 }
@@ -49,5 +49,11 @@ import { authState } from '../../store/auth'
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+@media (min-width: 900px) {
+  .home-card { max-width: 960px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; align-items: center; text-align: left; }
+  .home-card__tagline { margin-bottom: 0; max-width: 32ch; }
+  .home-card__actions { padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); }
+  .home-card > :deep(.install-app) { grid-column: 1 / -1; margin: 0; }
 }
 </style>
