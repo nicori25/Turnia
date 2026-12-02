@@ -44,6 +44,7 @@ jobs:
           if (url.protocol !== 'https:') throw new Error('La URL de Supabase debe usar HTTPS.')
           JS
           npm run build -- --base "/${GITHUB_REPOSITORY#*/}/"
+          node scripts/check-pages-build.mjs "/${GITHUB_REPOSITORY#*/}/"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
