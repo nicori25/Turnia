@@ -66,7 +66,7 @@ export function Screen({ children, home = false, admin = false }) {
               icon={admin ? ArrowRight : UserRound}
               style={styles.navButton}
             >
-              {admin ? 'Reservar turno' : narrow ? 'Soy barbero' : 'Soy el barbero'}
+              {admin ? 'Reservar turno' : 'Soy el barbero'}
             </Button>
           </View>
         </View>
