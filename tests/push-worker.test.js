@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPushHandler,validPushEndpoint } from '../supabase/functions/push-worker/handler.js'
 import { publicKeyBytes } from '../src/pwa/push.js'
+import { mkdtempSync,mkdirSync,readFileSync,rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { preparePushSetup } from '../scripts/setup-web-push.mjs'
 import { createECDH } from 'node:crypto'
 const env={ TURNIA_PUSH_WORKER_SECRET:'worker-secret',TURNIA_VAPID_PUBLIC_KEY:'public-key',TURNIA_VAPID_PRIVATE_KEY:'private-key',TURNIA_VAPID_SUBJECT:'mailto:test@example.invalid',SUPABASE_URL:'https://project.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'service-secret',TURNIA_PUBLIC_APP_URL:'https://nicori25.github.io/Turnia/' }
 const request=(secret='worker-secret')=>new Request('https://project.supabase.co/functions/v1/push-worker',{method:'POST',headers:{'x-turnia-worker-key':secret}})
@@ -44,4 +48,18 @@ test('VAPID public key conversion accepts an actual uncompressed P-256 key and r
  const curve=createECDH('prime256v1');curve.generateKeys();const bytes=curve.getPublicKey()
  assert.deepEqual(publicKeyBytes(bytes.toString('base64url')),new Uint8Array(bytes))
  assert.throws(()=>publicKeyBytes('short'),/clave pública/)
+})
+
+test('push setup accepts an HTTPS project contact and rejects untrusted schemes or injected lines',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'turnia-contact-'))
+ try {
+  mkdirSync(join(dir,'supabase'))
+  const options={url:'https://testproject.supabase.co',directory:dir}
+  assert.throws(()=>preparePushSetup({...options,subject:'http://example.invalid'}),/contacto/)
+  assert.throws(()=>preparePushSetup({...options,subject:'https://example.invalid/\nINJECT=value'}),/contacto/)
+  const output=preparePushSetup({...options,subject:'https://nicori25.github.io/Turnia/'})
+  const text=readFileSync(output.envPath,'utf8')
+  assert(text.includes('TURNIA_VAPID_SUBJECT=https://nicori25.github.io/Turnia/\n'))
+  assert.equal(text.trim().split('\n').length,5)
+ } finally { rmSync(dir,{recursive:true,force:true}) }
 })

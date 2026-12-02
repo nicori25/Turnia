@@ -6,7 +6,12 @@ export function preparePushSetup({ url, subject, appUrl='https://nicori25.github
 const project=new URL(url || 'https://REEMPLAZAR.supabase.co')
 const app=new URL(appUrl)
 if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/$/.test(project.href) || project.hostname.includes('reemplazar')) throw new Error('Indicá --url https://TU_PROYECTO.supabase.co')
-if (!/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(subject || '')) throw new Error('Indicá --subject mailto:TU_CORREO para el contacto VAPID.')
+let httpsContact=false
+try {
+ const contact=new URL(subject)
+ httpsContact=contact.protocol==='https:' && !contact.username && !contact.password && !contact.hash && !/\s/.test(subject)
+} catch {}
+if (!/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(subject || '') && !httpsContact) throw new Error('Indicá --subject mailto:TU_CORREO o una URL HTTPS de contacto.')
 if (app.protocol!=='https:' || app.username || app.password || app.search || app.hash) throw new Error('La URL pública debe ser HTTPS sin usuario, query ni fragmento.')
 if (!app.pathname.endsWith('/')) app.pathname+='/'
 const envPath=resolve(directory,'.turnia-push-secrets.env'),sqlPath=resolve(directory,'supabase/push-activation.local.sql')
